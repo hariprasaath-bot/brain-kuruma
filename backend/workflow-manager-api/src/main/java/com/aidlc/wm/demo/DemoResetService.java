@@ -143,11 +143,13 @@ public class DemoResetService {
         try {
             FileUtil.deleteRecursively(remote);
             Files.createDirectories(remote.getParent());
-            git(remote.getParent(), "init", "--quiet", "--bare", "--initial-branch=main", remote.toString());
+            git(remote.getParent(), "init", "--quiet", "--bare", remote.toString());
+            // symbolic-ref rather than --initial-branch, which needs git 2.28+.
+            git(remote.getParent(), "--git-dir=" + remote, "symbolic-ref", "HEAD", "refs/heads/main");
             Path work = tmp.resolve("repo");
             git(tmp, "clone", "--quiet", remote.toString(), work.toString());
             copySource(source, work);
-            git(work, "checkout", "--quiet", "-B", "main");
+            git(work, "symbolic-ref", "HEAD", "refs/heads/main");
             git(work, "add", "-A");
             git(work, "-c", "user.name=AIDLC Demo", "-c", "user.email=aidlc-demo@example.local",
                     "commit", "--quiet", "-m", "Initial " + source.getFileName());

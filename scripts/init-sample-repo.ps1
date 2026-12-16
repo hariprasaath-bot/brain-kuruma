@@ -9,15 +9,17 @@ $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("aidlc-init-" + [guid]::NewG
 
 if (Test-Path $remote) { Remove-Item -Recurse -Force $remote }
 New-Item -ItemType Directory -Force (Split-Path $remote) | Out-Null
-git init --quiet --bare --initial-branch=main $remote
+# Plain init + symbolic-ref instead of --initial-branch, which needs git 2.28+.
+git init --quiet --bare $remote
 if ($LASTEXITCODE -ne 0) { throw 'git init failed' }
+git --git-dir=$remote symbolic-ref HEAD refs/heads/main
 
 git clone --quiet $remote (Join-Path $tmp 'repo')
 $repo = Join-Path $tmp 'repo'
 Get-ChildItem -Force $src | Where-Object { $_.Name -ne 'target' } | Copy-Item -Destination $repo -Recurse -Force
 Push-Location $repo
 try {
-    git checkout --quiet -B main
+    git symbolic-ref HEAD refs/heads/main
     git add -A
     git -c user.name="AIDLC Demo" -c user.email="aidlc-demo@example.local" commit --quiet -m "Initial orders service"
     git push --quiet origin main

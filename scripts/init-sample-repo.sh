@@ -10,12 +10,14 @@ TMP="$(mktemp -d)"
 
 rm -rf "$REMOTE"
 mkdir -p "$(dirname "$REMOTE")"
-git init --quiet --bare --initial-branch=main "$REMOTE"
+# Plain init + symbolic-ref instead of --initial-branch, which needs git 2.28+.
+git init --quiet --bare "$REMOTE"
+git --git-dir="$REMOTE" symbolic-ref HEAD refs/heads/main
 
 git clone --quiet "$REMOTE" "$TMP/repo"
 (cd "$SRC" && tar --exclude=target -cf - .) | (cd "$TMP/repo" && tar -xf -)
 cd "$TMP/repo"
-git checkout --quiet -B main
+git symbolic-ref HEAD refs/heads/main
 git add -A
 git -c user.name="AIDLC Demo" -c user.email="aidlc-demo@example.local" commit --quiet -m "Initial orders service"
 git push --quiet origin main
