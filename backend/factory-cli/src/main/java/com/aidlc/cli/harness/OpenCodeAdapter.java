@@ -71,6 +71,9 @@ public class OpenCodeAdapter extends CliHarnessAdapter {
         external.put(samples + java.io.File.separator + "*", "allow");
         external.put(samples.replace('\\', '/') + "/*", "allow");
         permission.put("doom_loop", "deny");
+        // The agents' prompts name their skills; OpenCode loads them with its skill tool from
+        // .opencode/skill/<id>/SKILL.md. Allow it explicitly: a headless "ask" ends the run.
+        permission.put("skill", "allow");
         FileUtil.write(ctx.workspace().resolve("opencode.json"), Json.pretty(config));
         written.add("opencode.json");
 
@@ -85,6 +88,7 @@ public class OpenCodeAdapter extends CliHarnessAdapter {
         String rel = ".opencode/agent/" + agent.id() + ".md";
         FileUtil.write(ctx.workspace().resolve(rel), agentMd.toString());
         written.add(rel);
+        written.addAll(writeSkills(ctx, ".opencode/skill"));
         return written;
     }
 

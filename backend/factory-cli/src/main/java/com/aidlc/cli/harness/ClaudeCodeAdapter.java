@@ -5,7 +5,6 @@ import com.aidlc.core.FileUtil;
 import com.aidlc.core.Json;
 import com.aidlc.core.mcp.McpRenderer;
 import com.aidlc.core.pack.PackModel.RuleDef;
-import com.aidlc.core.pack.PackModel.SkillDef;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
@@ -47,12 +46,7 @@ public class ClaudeCodeAdapter extends CliHarnessAdapter {
                 """);
         FileUtil.write(ctx.workspace().resolve("CLAUDE.md"), claudeMd.toString());
         written.add("CLAUDE.md");
-        for (SkillDef skill : ctx.pack().skillsFor(ctx.agent())) {
-            String rel = ".claude/skills/" + skill.id() + "/SKILL.md";
-            FileUtil.write(ctx.workspace().resolve(rel), "---\nname: " + skill.id() + "\ndescription: "
-                    + skill.description() + "\n---\n\n" + ctx.substitute(skill.body()));
-            written.add(rel);
-        }
+        written.addAll(writeSkills(ctx, ".claude/skills"));
         if (jiraConfigured(ctx)) {
             FileUtil.write(ctx.workspace().resolve(".mcp.json"), Json.pretty(McpRenderer.claude(ctx.pack().mcp().values())));
             written.add(".mcp.json");

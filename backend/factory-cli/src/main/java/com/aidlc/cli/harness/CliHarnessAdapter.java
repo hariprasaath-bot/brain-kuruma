@@ -94,6 +94,28 @@ public abstract class CliHarnessAdapter implements HarnessAdapter {
         return written;
     }
 
+    /**
+     * Writes the agent's skills in the Agent Skills layout the harness loads natively:
+     * {@code <dir>/<id>/SKILL.md} with {@code name} (= the folder name) and {@code description}.
+     * The description is quoted so a colon in it cannot break the YAML front matter.
+     */
+    protected List<String> writeSkills(RunContext ctx, String dir) {
+        List<String> written = new ArrayList<>();
+        for (com.aidlc.core.pack.PackModel.SkillDef skill : ctx.pack().skillsFor(ctx.agent())) {
+            String description = skill.description() == null ? skill.id() : skill.description().replaceAll("\\s+", " ").trim();
+            String rel = dir + "/" + skill.id() + "/SKILL.md";
+            FileUtil.write(ctx.workspace().resolve(rel), "---\nname: " + skill.id() + "\ndescription: "
+                    + yamlQuote(description) + "\n---\n\n" + ctx.substitute(skill.body()).trim() + "\n");
+            written.add(rel);
+        }
+        return written;
+    }
+
+    /** A double-quoted YAML scalar (JSON string syntax is valid YAML). */
+    protected static String yamlQuote(String text) {
+        return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
     /** Harmless commands every agent may run, on top of what its capabilities list. */
     private static final List<String> BASELINE = List.of("pwd", "echo", "mkdir", "head", "tail", "wc", "sort", "cd");
 
