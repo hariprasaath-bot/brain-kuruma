@@ -29,6 +29,7 @@ export const RUN_STATUS: Record<RunStatus, StatusMeta> = {
 export const WORKFLOW_STATUS: Record<WorkflowStatus, StatusMeta> = {
   in_progress: { label: 'In progress', tone: 'blue', icon: 'activity' },
   completed: { label: 'Completed', tone: 'green', icon: 'check' },
+  queued: { label: 'Queued', tone: 'slate', icon: 'clock' },
 };
 
 export function statusMeta(status: string | null | undefined): StatusMeta {

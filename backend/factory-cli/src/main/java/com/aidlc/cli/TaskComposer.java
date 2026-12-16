@@ -60,10 +60,32 @@ public final class TaskComposer {
         for (String output : agent.outputs()) {
             md.append("- `").append(phaseDir).append("/").append(output).append("`\n");
         }
+        Object type = spec.state() == null ? null : spec.state().get("type");
+        boolean splitsEpic = "epic".equals(type) && ctx.phase().id().equals(ctx.pack().epicFlow().splitAfter());
+        if (splitsEpic) {
+            md.append("- `").append(phaseDir).append("/stories.json` (the story breakdown, see the split-epic skill)\n");
+        }
         md.append("- `").append(phaseDir).append("/state-update.json`\n");
         md.append("- optional: `").append(phaseDir).append("/questions.md`\n\n");
 
         md.append("## Workspace facts\n\n");
+        if ("epic".equals(type)) {
+            md.append("- This workflow is an **epic**, not a single story. Design the whole epic.");
+            if (splitsEpic) {
+                md.append(" Then split it into ordered, independently deliverable stories with the **split-epic** skill:")
+                        .append(" each story becomes its own workflow and they are built one at a time, in your order.");
+            }
+            md.append("\n");
+        } else if (spec.state() != null && spec.state().get("epic") != null) {
+            md.append("- This is story ").append(spec.state().get("storyOrder")).append(" of ").append(spec.state().get("storyCount"))
+                    .append(" of epic ").append(spec.state().get("epic")).append(". `aidlc-docs/").append(key)
+                    .append("/epic.md` is the whole epic; `sme/` and `architecture/` hold the epic's analysis and design.")
+                    .append(" Deliver **only this story** (`requirement.md`); later stories cover the rest.\n");
+            if (spec.baseBranch() != null) {
+                md.append("- Earlier stories of the epic are already on `").append(spec.baseBranch())
+                        .append("`. Build on it: create this story's branch from it, and diff against it (not `main`).\n");
+            }
+        }
         if (spec.repos() != null && !spec.repos().isEmpty()) {
             md.append("- Repositories already cloned in `repos/`: ");
             md.append(String.join(", ", spec.repos().stream().map(RunSpec.RepoRef::name).toList())).append("\n");

@@ -19,6 +19,8 @@ const POLL_MS = 5000;
 /** Slower refresh when nothing runs, so approvals made elsewhere (another person or tab) still show up. */
 const IDLE_POLL_MS = 10000;
 
+import { EpicStoriesComponent } from './epic-stories.component';
+
 @Component({
   selector: 'app-workflow-detail-page',
   imports: [
@@ -36,6 +38,7 @@ const IDLE_POLL_MS = 10000;
     RunHistoryComponent,
     AuditHistoryComponent,
     ArtifactViewerComponent,
+    EpicStoriesComponent,
   ],
   providers: [WorkflowDetailStore],
   changeDetection: ChangeDetectionStrategy.OnPush,

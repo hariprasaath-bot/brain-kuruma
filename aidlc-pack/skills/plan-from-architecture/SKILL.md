@@ -9,7 +9,7 @@ description: Turn architecture.md and branching.md into a numbered implementatio
 
 ```markdown
 # Plan: {key} <title>
-Branch: feature/{key}-<name> (from main, per branching.md)
+Branch: feature/{key}-<name> (from the base branch in the task, per branching.md)
 Repositories: <list>
 
 ## Task 1 – <title>

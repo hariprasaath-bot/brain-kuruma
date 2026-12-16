@@ -6,6 +6,7 @@ import com.aidlc.core.pack.PackModel.Capabilities;
 import com.aidlc.core.pack.PackModel.KnowledgeDoc;
 import com.aidlc.core.pack.PackModel.McpServerDef;
 import com.aidlc.core.pack.PackModel.Persona;
+import com.aidlc.core.pack.PackModel.EpicFlow;
 import com.aidlc.core.pack.PackModel.Phase;
 import com.aidlc.core.pack.PackModel.RuleDef;
 import com.aidlc.core.pack.PackModel.SkillDef;
@@ -42,10 +43,12 @@ public final class Pack {
     private final List<KnowledgeDoc> knowledge;
     private final Map<String, McpServerDef> mcp;
     private final Map<String, String> modelAliases;
+    private final EpicFlow epicFlow;
 
     private Pack(Path dir, String name, String version, List<Persona> personas, List<Phase> phases,
                  Map<String, AgentDef> agents, Map<String, RuleDef> rules, Map<String, SkillDef> skills,
-                 List<KnowledgeDoc> knowledge, Map<String, McpServerDef> mcp, Map<String, String> modelAliases) {
+                 List<KnowledgeDoc> knowledge, Map<String, McpServerDef> mcp, Map<String, String> modelAliases,
+                 EpicFlow epicFlow) {
         this.dir = dir;
         this.name = name;
         this.version = version;
@@ -57,6 +60,7 @@ public final class Pack {
         this.knowledge = knowledge;
         this.mcp = mcp;
         this.modelAliases = modelAliases;
+        this.epicFlow = epicFlow;
     }
 
     public static Pack load(Path dir) {
@@ -72,10 +76,19 @@ public final class Pack {
                         text(node, "color"), strings(node.path("agents")), strings(node.path("approves"))));
             }
             List<Phase> phases = new ArrayList<>();
-            for (JsonNode node : Json.YAML.readTree(packDir.resolve("lifecycle.yaml").toFile()).path("phases")) {
+            JsonNode lifecycle = Json.YAML.readTree(packDir.resolve("lifecycle.yaml").toFile());
+            for (JsonNode node : lifecycle.path("phases")) {
                 phases.add(new Phase(text(node, "id"), text(node, "title"), text(node, "group"), text(node, "persona"),
                         text(node, "approver"), strings(node.path("agents")), strings(node.path("outputs")),
                         text(node, "description")));
+            }
+            EpicFlow epic = EpicFlow.defaults();
+            JsonNode epicNode = lifecycle.path("epic");
+            if (epicNode.isObject()) {
+                List<String> epicPhases = strings(epicNode.path("phases"));
+                epic = new EpicFlow(epicPhases.isEmpty() ? epic.phases() : epicPhases,
+                        epicNode.hasNonNull("splitAfter") ? text(epicNode, "splitAfter") : epic.splitAfter(),
+                        epicNode.hasNonNull("storyStartsAt") ? text(epicNode, "storyStartsAt") : epic.storyStartsAt());
             }
             Map<String, String> aliases = new LinkedHashMap<>();
             Path models = packDir.resolve("models.yaml");
@@ -85,7 +98,7 @@ public final class Pack {
             }
             return new Pack(packDir, text(packYaml, "name"), text(packYaml, "version"),
                     List.copyOf(personas), List.copyOf(phases), loadAgents(packDir), loadRules(packDir),
-                    loadSkills(packDir), loadKnowledge(packDir), loadMcp(packDir), aliases);
+                    loadSkills(packDir), loadKnowledge(packDir), loadMcp(packDir), aliases, epic);
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot load pack " + packDir, e);
         }
@@ -234,6 +247,10 @@ public final class Pack {
 
     public Map<String, String> modelAliases() {
         return modelAliases;
+    }
+
+    public EpicFlow epicFlow() {
+        return epicFlow;
     }
 
     public Optional<Persona> persona(String id) {

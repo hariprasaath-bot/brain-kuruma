@@ -20,6 +20,17 @@ public final class PackModel {
         }
     }
 
+    /**
+     * How an epic flows (lifecycle.yaml → epic). The epic itself runs {@code phases}; approving
+     * {@code splitAfter} turns the architect's stories.json into stories, and each story starts at
+     * {@code storyStartsAt} and runs the rest of the lifecycle. Stories run one at a time, in order.
+     */
+    public record EpicFlow(List<String> phases, String splitAfter, String storyStartsAt) {
+        public static EpicFlow defaults() {
+            return new EpicFlow(List.of("requirement", "sme", "architecture"), "architecture", "dev-plan");
+        }
+    }
+
     /** Neutral agent definition: agents/<id>.md. */
     public record AgentDef(String id, String name, String description, String persona, String phase,
                            String model, String icon, Capabilities capabilities, List<String> skills,

@@ -30,12 +30,34 @@
           } @else {
             <span class="key mono"><app-icon name="jira" [size]="13" /> {{ w.key }}</span>
           }
+          @if (w.type === 'epic') {
+            <span class="pill tone-accent"><app-icon name="layers" [size]="12" /> Epic</span>
+          }
           <app-status-badge [status]="w.status" />
           @if (store.anyRunning()) {
             <span class="pill tone-blue"><app-icon name="spinner" [size]="12" /> Agent running</span>
           }
         </div>
         <h1>{{ w.title }}</h1>
+        @if (w.parentKey) {
+          <div class="epic-link">
+            <app-icon name="layers" [size]="13" />
+            Story {{ w.order }} of {{ w.storyCount }} of epic
+            <a [routerLink]="['/workflows', w.parentKey]" class="mono">{{ w.parentKey }}</a>
+            <span class="muted">{{ w.parentTitle }}</span>
+            <span class="grow"></span>
+            @if ((w.order ?? 1) > 1) {
+              <a class="nav" [routerLink]="['/workflows', w.parentKey + '-S' + ((w.order ?? 1) - 1)]">
+                <app-icon name="chevron-left" [size]="13" /> Previous story
+              </a>
+            }
+            @if ((w.order ?? 0) < (w.storyCount ?? 0)) {
+              <a class="nav" [routerLink]="['/workflows', w.parentKey + '-S' + ((w.order ?? 0) + 1)]">
+                Next story <app-icon name="chevron-right" [size]="13" />
+              </a>
+            }
+          </div>
+        }
         <div class="h-meta">
           <span>Created {{ formatDateTime(w.createdAt) }}</span>
           <span class="dot">•</span>
@@ -78,6 +100,21 @@
         (phaseSelect)="selectPhase($event)"
       />
     </section>
+
+    @if (w.status === 'queued') {
+      <div class="callout callout-slate">
+        <app-icon name="clock" [size]="16" />
+        <span>
+          This story is queued. Stories of an epic run one at a time: it opens for the developer when
+          <a [routerLink]="['/workflows', w.parentKey + '-S' + ((w.order ?? 1) - 1)]" class="mono">{{ w.parentKey }}-S{{ (w.order ?? 1) - 1 }}</a>
+          is ready to deploy, and it will build on that story's branch.
+        </span>
+      </div>
+    }
+
+    @if (w.type === 'epic') {
+      <app-epic-stories [epic]="w" />
+    }
 
     @if (store.error()) {
       <div class="callout callout-amber stale">

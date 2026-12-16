@@ -191,9 +191,14 @@ public class FactoryRun {
             }
             Path dir = ctx.reposDir().resolve(repo.name());
             String branch = ctx.spec().branch();
+            String base = ctx.spec().baseBranch();
             if (branch != null && Git.remoteHasBranch(dir, ctx.env(), branch)) {
                 Git.git(dir, ctx.env(), "checkout", "--quiet", branch);
                 sink.tool("factory.git", "repos/" + repo.name() + " on " + branch, "completed");
+            } else if (base != null && !base.equals(repo.defaultBranch()) && Git.remoteHasBranch(dir, ctx.env(), base)) {
+                // A story of an epic builds on the story before it: start from that branch.
+                Git.git(dir, ctx.env(), "checkout", "--quiet", base);
+                sink.tool("factory.git", "repos/" + repo.name() + " on " + base + " (base of " + branch + ")", "completed");
             } else {
                 sink.tool("factory.git", "repos/" + repo.name() + " on " + (repo.defaultBranch() == null ? "default branch" : repo.defaultBranch()), "completed");
             }

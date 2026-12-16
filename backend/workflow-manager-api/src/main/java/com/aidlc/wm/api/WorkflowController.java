@@ -35,7 +35,7 @@ public class WorkflowController {
         this.jira = jira;
     }
 
-    public record CreateRequest(String jiraKey, String title, String requirement, String persona) {
+    public record CreateRequest(String jiraKey, String title, String requirement, String persona, String type) {
     }
 
     public record RunRequest(String agentId, String harness, String prompt, String persona) {
@@ -51,7 +51,7 @@ public class WorkflowController {
 
     @PostMapping("/workflows")
     public Workflow create(@RequestBody CreateRequest body) {
-        return workflows.create(body.jiraKey(), body.title(), body.requirement(), body.persona());
+        return workflows.create(body.jiraKey(), body.title(), body.requirement(), body.persona(), body.type());
     }
 
     @GetMapping("/jira/{key}")

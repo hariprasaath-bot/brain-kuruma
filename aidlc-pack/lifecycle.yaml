@@ -1,4 +1,15 @@
 # The lifecycle a Jira story moves through. Order matters.
+#
+# Epics: an epic runs only the phases listed under `epic.phases`. Its architect
+# also splits it into ordered stories (stories.json). Approving `splitAfter`
+# creates the stories; each starts at `storyStartsAt` with the epic's analysis
+# and design, and runs the rest of the lifecycle. Stories run one at a time:
+# the next opens when the previous one is ready to deploy.
+epic:
+  phases: [requirement, sme, architecture]
+  splitAfter: architecture
+  storyStartsAt: dev-plan
+
 # A phase with agents runs one agent, then waits at a gate for its approver.
 # Approving moves the workflow to the next phase. Artifacts of every earlier
 # phase are copied into the next run's workspace: they are the state.

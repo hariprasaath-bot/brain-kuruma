@@ -67,6 +67,18 @@ cd workflow-manager-ui; npm install; npm start
 5. **Persona: DevOps.** The deploy agent builds the jar. The Factory CLI starts it on a free port, waits for `/actuator/health` and records the UAT URL in `deployment.md`.
 6. **Persona: QA.** The QA agent checks UAT health and the JaCoCo line coverage (70% threshold). Functional tests are bypassed in this POC. Approving moves the story to **Ready to deploy**.
 
+### Epics
+
+Choose **Epic** in New workflow to give the factory a bigger piece of work:
+
+1. **SME and Architecture run once for the whole epic.** The architect designs it and, with the `split-epic` skill, writes `architecture/stories.json`: ordered stories, each a vertical slice with acceptance criteria.
+2. **Approving the architecture creates the stories** `<EPIC>-S1`, `-S2` and so on. Each is its own workflow that starts at **Plan**, with the epic's analysis and design copied in, plus `epic.md` for the big picture.
+3. **The developer works the stories one by one.** Only S1 is open. When a story reaches **Ready to deploy**, the next one opens.
+4. **Stories build on each other.** Story N's branch starts from story N-1's branch, so merge them in order.
+5. **The epic's page lists its stories** with their phase and branch. It completes when the last story is ready to deploy.
+
+Which phases an epic runs, and where stories start, is set under `epic:` in `aidlc-pack/lifecycle.yaml`. With Jira configured, comments about a story go to its epic's issue: the stories exist only in the factory and aren't created in Jira.
+
 To run the demo again, click **Reset demo** on the Workflows page. It:
 - deletes all workflows and runs;
 - stops the UAT apps and clears the workspaces;

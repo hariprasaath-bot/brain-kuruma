@@ -80,6 +80,26 @@
             </div>
           }
         </div>
+      } @else if (isStories()) {
+        @if (phase().status === 'locked') {
+          <div class="callout callout-slate">
+            <app-icon name="lock" [size]="16" />
+            <span>When the Architect approves the design, the architect's <code>stories.json</code> becomes one workflow per story. The developer then takes the stories through Plan → Ready to deploy one at a time.</span>
+          </div>
+        } @else if (phase().status === 'approved') {
+          <div class="done">
+            <span class="done-ico"><app-icon name="check" [size]="22" [stroke]="2.4" /></span>
+            <div>
+              <h3>Every story is ready to deploy</h3>
+              <p class="muted">{{ phase().summary }}</p>
+            </div>
+          </div>
+        } @else {
+          <div class="callout callout-slate">
+            <app-icon name="layers" [size]="16" />
+            <span>{{ phase().summary }}. Open a story from the list above to work on it.</span>
+          </div>
+        }
       } @else if (isTerminal()) {
         @if (phase().status === 'locked') {
           <div class="callout callout-slate">
@@ -98,7 +118,11 @@
       } @else if (phase().status === 'locked') {
         <div class="callout callout-slate">
           <app-icon name="lock" [size]="16" />
-          <span>This phase unlocks when the previous phase is approved.</span>
+          @if (workflow().status === 'queued') {
+            <span>This story is queued: it opens when {{ workflow().parentKey }}-S{{ (workflow().order ?? 1) - 1 }} is ready to deploy.</span>
+          } @else {
+            <span>This phase unlocks when the previous phase is approved.</span>
+          }
         </div>
       } @else if (phase().status === 'running') {
         <div class="callout callout-blue">

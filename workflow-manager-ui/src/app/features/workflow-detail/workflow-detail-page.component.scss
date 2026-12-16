@@ -148,3 +148,24 @@ h1 {
     grid-template-columns: 1fr;
   }
 }
+
+.epic-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.epic-link app-icon {
+  color: #7c3aed;
+}
+.epic-link .mono {
+  font-weight: 600;
+}
+.epic-link .nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 12.5px;
+}

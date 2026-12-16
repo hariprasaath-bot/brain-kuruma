@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { relativeTime } from '../../core/format';
-import { Workflow } from '../../core/models';
+import { StoryRef, Workflow } from '../../core/models';
 import { IconComponent } from '../../shared/icon.component';
 import { LifecycleBarComponent } from '../../shared/lifecycle-bar.component';
 import { PersonaBadgeComponent } from '../../shared/persona-badge.component';
@@ -14,10 +14,27 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
   template: `
     <a class="card wf" [routerLink]="['/workflows', wf().key]">
       <div class="top">
-        <span class="key mono">{{ wf().key }}</span>
+        <span class="row ids">
+          <span class="key mono">{{ wf().key }}</span>
+          @if (wf().type === 'epic') {
+            <span class="kind epic"><app-icon name="layers" [size]="12" /> Epic</span>
+          } @else if (wf().parentKey) {
+            <span class="kind" [title]="'Story of epic ' + wf().parentKey + ': ' + (wf().parentTitle ?? '')">
+              Story {{ wf().order }}/{{ wf().storyCount }} · {{ wf().parentKey }}
+            </span>
+          }
+        </span>
         <app-status-badge [status]="wf().status" [small]="true" />
       </div>
       <h3>{{ wf().title || 'Untitled story' }}</h3>
+      @if (wf().type === 'epic' && wf().storyRefs?.length) {
+        <div class="stories">
+          @for (s of wf().storyRefs; track s.key) {
+            <span class="pip" [class]="'pip ' + pipTone(s)" [title]="s.key + ' · ' + s.title + ' · ' + (s.status === 'completed' ? 'ready to deploy' : s.status === 'queued' ? 'queued' : s.currentPhaseTitle)"></span>
+          }
+          <span class="muted">{{ storiesDone() }} of {{ wf().storyRefs!.length }} stories ready to deploy</span>
+        </div>
+      }
 
       <div class="phase">
         @if (current(); as cp) {
@@ -78,6 +95,50 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
       -webkit-box-orient: vertical;
       overflow: hidden;
     }
+    .ids {
+      gap: 6px;
+      min-width: 0;
+    }
+    .kind {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 1px 7px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .kind.epic {
+      color: #7c3aed;
+      background: #f5f3ff;
+      border-color: #ddd6fe;
+    }
+    .stories {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      margin-top: -6px;
+    }
+    .stories .muted {
+      margin-left: 6px;
+    }
+    .pip {
+      width: 18px;
+      height: 6px;
+      border-radius: 3px;
+      background: #e2e8f0;
+    }
+    .pip.done {
+      background: #16a34a;
+    }
+    .pip.active {
+      background: #4f46e5;
+    }
     .phase {
       display: flex;
       align-items: center;
@@ -112,4 +173,9 @@ export class WorkflowCardComponent {
   });
   protected readonly approvedCount = computed(() => this.wf().phases.filter((p) => p.status === 'approved').length);
   protected readonly updated = computed(() => relativeTime(this.wf().updatedAt, this.now()));
+  protected readonly storiesDone = computed(() => (this.wf().storyRefs ?? []).filter((s) => s.status === 'completed').length);
+
+  protected pipTone(s: StoryRef): string {
+    return s.status === 'completed' ? 'done' : s.status === 'queued' ? '' : 'active';
+  }
 }

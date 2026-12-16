@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, output, signal } 
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiService, apiErrorMessage } from '../../core/api.service';
-import { JiraPreview } from '../../core/models';
+import { JiraPreview, WorkflowType } from '../../core/models';
 import { PersonaService } from '../../core/persona.service';
 import { DialogComponent } from '../../shared/dialog.component';
 import { IconComponent } from '../../shared/icon.component';
@@ -19,13 +19,43 @@ As a customer I want to cancel an order that has not shipped yet, so that I am n
 - Shipped orders cannot be cancelled (HTTP 409)
 `;
 
+const DEMO_EPIC = `## Epic
+Customers and support need to manage an order after it is placed, not only create and pay for it.
+
+## Scope
+- A customer can cancel an order that has not shipped yet (NEW or PAID); shipped or delivered orders cannot be cancelled (HTTP 409)
+- The warehouse can mark a paid order as shipped, and later as delivered; any other transition is rejected (HTTP 409)
+- Support can see the status history of an order: every status change with its time
+
+## Out of scope
+- Refund payments and the UI
+`;
+
 @Component({
   selector: 'app-new-workflow-dialog',
   imports: [FormsModule, DialogComponent, IconComponent, MarkdownViewerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-dialog title="New workflow" subtitle="Start the AIDLC lifecycle from a Jira story" size="md" (closed)="closed.emit()">
+    <app-dialog title="New workflow" subtitle="Start the AIDLC lifecycle from a Jira story or epic" size="md" (closed)="closed.emit()">
       <div class="stack">
+        <div class="field">
+          <label>Type</label>
+          <div class="segmented type">
+            <button type="button" [class.active]="type() === 'story'" (click)="setType('story')">
+              <app-icon name="ticket" [size]="14" /> Story
+            </button>
+            <button type="button" [class.active]="type() === 'epic'" (click)="setType('epic')">
+              <app-icon name="layers" [size]="14" /> Epic
+            </button>
+          </div>
+          <p class="muted small hint">
+            @if (type() === 'epic') {
+              The epic runs SME and Architecture once. The architect splits it into stories; the developer then takes them through Plan → Ready to deploy one at a time.
+            } @else {
+              One story through every phase, from SME analysis to Ready to deploy.
+            }
+          </p>
+        </div>
         <div class="field">
           <label for="jira-key">Jira issue key</label>
           <div class="row">
@@ -126,6 +156,17 @@ As a customer I want to cancel an order that has not shipped yet, so that I am n
     .small {
       font-size: 12.5px;
     }
+    .type {
+      align-self: flex-start;
+    }
+    .type button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .hint {
+      margin: 6px 0 0;
+    }
   `,
 })
 export class NewWorkflowDialogComponent {
@@ -136,6 +177,7 @@ export class NewWorkflowDialogComponent {
   readonly closed = output<void>();
 
   protected readonly jiraKey = signal('');
+  protected readonly type = signal<WorkflowType>('story');
   protected readonly mode = signal<Mode>('idle');
   protected readonly preview = signal<JiraPreview | null>(null);
   protected readonly jiraError = signal('');
@@ -172,6 +214,15 @@ export class NewWorkflowDialogComponent {
     });
   }
 
+  setType(type: WorkflowType): void {
+    if (type === this.type()) return;
+    // Swap the demo sample text, but never overwrite what the user typed.
+    if (this.requirement === DEMO_REQUIREMENT || this.requirement === DEMO_EPIC) {
+      this.requirement = type === 'epic' ? DEMO_EPIC : DEMO_REQUIREMENT;
+    }
+    this.type.set(type);
+  }
+
   create(): void {
     if (!this.canCreate()) return;
     const key = this.jiraKey().trim();
@@ -182,6 +233,7 @@ export class NewWorkflowDialogComponent {
       .createWorkflow({
         jiraKey: key,
         persona: this.personas.selectedId(),
+        type: this.type(),
         ...(demo ? { title: this.title.trim() || key, requirement: this.requirement } : {}),
       })
       .subscribe({

@@ -5,13 +5,34 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** One Jira story moving through the AIDLC lifecycle. Stored as data/workflows/{key}/workflow.json. */
+/**
+ * One Jira story or epic moving through the AIDLC lifecycle. Stored as data/workflows/{key}/workflow.json.
+ * An epic runs the discovery and design phases, then its architect splits it into stories; each story
+ * is its own workflow (parentKey = the epic) and they run one at a time.
+ */
 public class Workflow {
 
     public static final String IN_PROGRESS = "in_progress";
     public static final String COMPLETED = "completed";
+    /** A story waiting for the story before it to be ready to deploy. */
+    public static final String QUEUED = "queued";
+
+    public static final String TYPE_STORY = "story";
+    public static final String TYPE_EPIC = "epic";
+    /** The synthetic last phase of an epic, which tracks its stories. */
+    public static final String STORIES_PHASE = "stories";
 
     public String key;
+    public String type = TYPE_STORY;
+    /** For a story split from an epic: the epic's key, title, this story's position and the story count. */
+    public String parentKey;
+    public String parentTitle;
+    public Integer order;
+    public Integer storyCount;
+    /** For an epic: its stories' keys, in the order they run. */
+    public List<String> stories = new ArrayList<>();
+    /** For an epic: a live view of its stories, filled when the epic is read (not authoritative). */
+    public List<StoryRef> storyRefs = new ArrayList<>();
     public String title;
     public String jiraUrl;
     public String requirement;
@@ -29,6 +50,23 @@ public class Workflow {
 
     public PhaseState phase(String id) {
         return phases.stream().filter(p -> p.id.equals(id)).findFirst().orElse(null);
+    }
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isEpic() {
+        return TYPE_EPIC.equals(type);
+    }
+
+    public static class StoryRef {
+        public String key;
+        public String title;
+        public Integer order;
+        public String status;
+        public String currentPhase;
+        public String currentPhaseTitle;
+        public String phaseStatus;
+        public String branch;
+        public String summary;
     }
 
     public static class Repo {

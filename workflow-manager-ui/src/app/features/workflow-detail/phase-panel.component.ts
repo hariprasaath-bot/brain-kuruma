@@ -38,6 +38,8 @@ export class PhasePanelComponent {
   protected readonly isOwner = computed(() => this.phase().persona === this.personas.selectedId());
   protected readonly runnable = computed(() => RUNNABLE.includes(this.phase().status) && this.phase().agents.length > 0);
   protected readonly isRequirement = computed(() => this.phase().id === 'requirement');
+  /** An epic's last phase: it tracks the stories instead of running an agent. */
+  protected readonly isStories = computed(() => this.phase().id === 'stories');
   protected readonly isTerminal = computed(() => this.phase().id === 'ready' || (!this.phase().agents.length && !this.isRequirement()));
 
   /** Agents of this phase usable by the selected persona. */

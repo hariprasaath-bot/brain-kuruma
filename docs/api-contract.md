@@ -42,9 +42,18 @@ Phase ids in order: `requirement`, `sme`, `architecture`, `dev-plan`, `dev-build
 `POST /api/workflows` – create from a Jira id
 ```json
 { "jiraKey": "DEMO-101", "title": "optional, used when Jira is not configured",
-  "requirement": "optional markdown, used when Jira is not configured", "persona": "team-lead" }
+  "requirement": "optional markdown, used when Jira is not configured", "persona": "team-lead",
+  "type": "story | epic (default story)" }
 ```
 Returns `Workflow`. 409 if it exists. 400 `{ "error": "..." }` if Jira is not configured and no requirement given.
+
+An **epic** gets only the phases in `lifecycle.yaml → epic.phases` (requirement, sme, architecture), plus a last phase `stories`.
+- When its `architecture` run succeeds, the factory checks `architecture/stories.json`. A run without a usable breakdown is marked failed.
+- Approving `architecture` creates one story workflow per entry: `<EPIC>-S1`, `<EPIC>-S2`, and so on. A breakdown that is still invalid gets 409 and nothing is created.
+- Each story starts at `epic.storyStartsAt` (dev-plan); the phases before it are approved and hold copies of the epic's artifacts.
+- Only S1 is open. The others have status `queued` and open in order as the story before them is approved at its last gate.
+- Story N's `baseBranch` is story N-1's branch.
+- The epic's `stories` phase tracks progress, and the epic completes when every story is ready to deploy.
 
 `GET /api/jira/{key}` – preview `{ "key", "title", "description", "status", "url" }` (404 / 400 with `{error}` when unavailable).
 
@@ -52,7 +61,12 @@ Returns `Workflow`. 409 if it exists. 400 `{ "error": "..." }` if Jira is not co
 ```json
 {
   "key": "DEMO-101", "title": "Add order cancellation", "jiraUrl": "https://.../browse/DEMO-101",
-  "requirement": "markdown text from Jira", "status": "in_progress | completed",
+  "requirement": "markdown text from Jira", "status": "in_progress | completed | queued",
+  "type": "story | epic",
+  "parentKey": "story of an epic: DEMO-20", "parentTitle": "...", "order": 1, "storyCount": 3,
+  "stories": ["epic: DEMO-20-S1", "DEMO-20-S2"],
+  "storyRefs": [{ "key": "DEMO-20-S1", "title": "...", "order": 1, "status": "in_progress", "currentPhase": "dev-build",
+                  "currentPhaseTitle": "Build", "phaseStatus": "running", "branch": "feature/DEMO-20-S1-...", "summary": "..." }],
   "currentPhase": "architecture", "createdAt": "...", "updatedAt": "...",
   "repos": [{ "name": "demo-orders-service", "url": "file:///...", "branch": "feature/DEMO-101-cancel-order" }],
   "phases": [{

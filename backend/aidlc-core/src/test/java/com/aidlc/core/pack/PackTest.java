@@ -62,4 +62,15 @@ class PackTest {
         assertThat(text).doesNotContain("{aidlc_home}").endsWith("aidlc-docs/DEMO-1").startsWith("file:///");
         assertThat(text).doesNotContain("file:////");
     }
+
+    @Test
+    void loadsTheEpicFlow() {
+        Pack pack = Pack.load(PACK);
+        assertThat(pack.epicFlow().phases()).containsExactly("requirement", "sme", "architecture");
+        assertThat(pack.epicFlow().splitAfter()).isEqualTo("architecture");
+        assertThat(pack.epicFlow().storyStartsAt()).isEqualTo("dev-plan");
+        assertThat(pack.phases()).extracting(PackModel.Phase::id).contains(pack.epicFlow().storyStartsAt());
+        assertThat(pack.skillsFor(pack.agent("architect").orElseThrow()))
+                .extracting(PackModel.SkillDef::id).contains("split-epic");
+    }
 }

@@ -196,10 +196,23 @@ export class WorkflowsPageComponent {
   protected readonly visible = computed(() => {
     const f = this.filter();
     const q = this.query().trim().toLowerCase();
+    // Keep an epic and its stories together: groups by most recent activity, then the epic, then its stories in build order.
+    const latest = new Map<string, string>();
+    for (const w of this.workflows()) {
+      const group = w.parentKey ?? w.key;
+      if ((w.updatedAt ?? '') > (latest.get(group) ?? '')) latest.set(group, w.updatedAt ?? '');
+    }
+    const group = (w: Workflow) => w.parentKey ?? w.key;
     return this.workflows()
       .filter((w) => f === 'all' || w.status === f)
       .filter((w) => !q || w.key.toLowerCase().includes(q) || (w.title ?? '').toLowerCase().includes(q))
-      .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
+      .sort(
+        (a, b) =>
+          (latest.get(group(b)) ?? '').localeCompare(latest.get(group(a)) ?? '') ||
+          group(a).localeCompare(group(b)) ||
+          (a.parentKey ? 1 : 0) - (b.parentKey ? 1 : 0) ||
+          (a.order ?? 0) - (b.order ?? 0),
+      );
   });
 
   constructor() {

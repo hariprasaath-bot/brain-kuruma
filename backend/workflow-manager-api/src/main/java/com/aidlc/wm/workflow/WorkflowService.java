@@ -2,6 +2,7 @@ package com.aidlc.wm.workflow;
 
 import com.aidlc.core.FileUtil;
 import com.aidlc.core.Json;
+import com.aidlc.core.pack.PackModel.EpicFlow;
 import com.aidlc.core.pack.PackModel.Phase;
 import com.aidlc.wm.api.ApiException;
 import com.aidlc.wm.jira.JiraClient;
@@ -57,6 +58,7 @@ public class WorkflowService {
             if (wf.requirement != null && wf.requirement.length() > 400) {
                 wf.requirement = wf.requirement.substring(0, 400) + " …";
             }
+            fillStoryRefs(wf);
         }
         return all;
     }
@@ -66,10 +68,16 @@ public class WorkflowService {
         if (wf == null) {
             throw ApiException.notFound("No workflow " + key);
         }
+        fillStoryRefs(wf);
         return wf;
     }
 
-    public synchronized Workflow create(String jiraKey, String title, String requirement, String persona) {
+    public Workflow create(String jiraKey, String title, String requirement, String persona) {
+        return create(jiraKey, title, requirement, persona, Workflow.TYPE_STORY);
+    }
+
+    public synchronized Workflow create(String jiraKey, String title, String requirement, String persona, String type) {
+        boolean epic = Workflow.TYPE_EPIC.equalsIgnoreCase(type == null ? "" : type.trim());
         String key = jiraKey == null ? "" : jiraKey.trim().toUpperCase();
         if (!JiraClient.validKey(key)) {
             throw ApiException.badRequest("Use a Jira key like DEMO-101");
@@ -82,6 +90,7 @@ public class WorkflowService {
         wf.createdAt = now();
         wf.updatedAt = wf.createdAt;
         wf.createdBy = persona;
+        wf.type = epic ? Workflow.TYPE_EPIC : Workflow.TYPE_STORY;
         if (jira.configured()) {
             Map<String, Object> issue = jira.issue(key);
             wf.title = String.valueOf(issue.get("title"));
@@ -100,30 +109,39 @@ public class WorkflowService {
             String req = requirement.trim();
             wf.requirement = req.startsWith("#") ? req + "\n" : "# " + key + ": " + wf.title + "\n\n" + req + "\n";
         }
+        EpicFlow flow = packs.pack().epicFlow();
         for (Phase phase : packs.pack().phases()) {
-            PhaseState ps = new PhaseState();
-            ps.id = phase.id();
-            ps.title = phase.title();
-            ps.group = phase.group();
-            ps.persona = phase.persona();
-            ps.approver = phase.approver();
-            ps.agents = new ArrayList<>(phase.agents() == null ? List.of() : phase.agents());
-            wf.phases.add(ps);
+            if (epic && !flow.phases().contains(phase.id())) {
+                continue;
+            }
+            wf.phases.add(phaseState(phase));
+        }
+        if (epic) {
+            PhaseState stories = new PhaseState();
+            stories.id = Workflow.STORIES_PHASE;
+            stories.title = "Stories";
+            stories.group = "Delivery";
+            stories.persona = "developer";
+            stories.approver = "developer";
+            stories.summary = "The architect's breakdown becomes stories when " + flow.splitAfter() + " is approved";
+            wf.phases.add(stories);
         }
         PhaseState requirementPhase = wf.phases.get(0);
         requirementPhase.status = PhaseState.APPROVED;
         requirementPhase.completedAt = wf.createdAt;
         requirementPhase.approvedBy = "product-owner";
         requirementPhase.approvedAt = wf.createdAt;
-        requirementPhase.summary = "jira".equals(wf.source) ? "Story written in Jira" : "Story entered in demo mode";
+        String what = epic ? "Epic" : "Story";
+        requirementPhase.summary = "jira".equals(wf.source) ? what + " written in Jira" : what + " entered in demo mode";
         requirementPhase.artifacts.add("requirement.md");
         PhaseState next = wf.phases.get(1);
         next.status = PhaseState.READY;
         wf.currentPhase = next.id;
         wf.state.put("key", key);
         wf.state.put("title", wf.title);
+        wf.state.put("type", wf.type);
         history(wf, "product-owner", "created", "requirement",
-                ("jira".equals(wf.source) ? "Story " : "Demo story ") + key + " – " + wf.title);
+                ("jira".equals(wf.source) ? what + " " : "Demo " + what.toLowerCase() + " ") + key + " – " + wf.title);
         history(wf, persona, "opened", next.id, "Workflow started by " + persona);
         FileUtil.write(store.docsDir(key).resolve("requirement.md"), wf.requirement);
         writeStateFile(wf);
@@ -176,10 +194,17 @@ public class WorkflowService {
         ps.completedAt = now();
         switch (status) {
             case "succeeded" -> {
+                String missing = wf.isEpic() && phaseId.equals(packs.pack().epicFlow().splitAfter())
+                        ? storyProblem(readStories(wf)) : null;
+                if (missing != null) {
+                    ps.status = PhaseState.FAILED;
+                    history(wf, "agent", "run_failed", phaseId, agent + " finished without a usable story breakdown: " + missing);
+                    break;
+                }
                 ps.status = PhaseState.AWAITING_APPROVAL;
                 applyState(wf, ps, stateUpdate);
                 history(wf, "agent", "run_succeeded", phaseId, agent + " finished – waiting for " + ps.approver + " approval");
-                jira.commentAsync(key, "[AIDLC] " + ps.title + ": " + agent + " finished via " + harness
+                comment(wf, "[AIDLC] " + ps.title + ": " + agent + " finished via " + harness
                         + (ps.summary == null ? "" : ". " + ps.summary) + ". Artifacts: " + String.join(", ", ps.artifacts)
                         + ". Waiting for " + ps.approver + " approval.");
             }
@@ -190,7 +215,7 @@ public class WorkflowService {
             default -> {
                 ps.status = PhaseState.FAILED;
                 history(wf, "agent", "run_failed", phaseId, agent + " failed: " + (error == null ? "unknown error" : error));
-                jira.commentAsync(key, "[AIDLC] " + ps.title + ": " + agent + " failed via " + harness + ": " + error);
+                comment(wf, "[AIDLC] " + ps.title + ": " + agent + " failed via " + harness + ": " + error);
             }
         }
         writeStateFile(wf);
@@ -220,6 +245,24 @@ public class WorkflowService {
         ps.feedback.add(feedback(persona, "approve", comment));
         history(wf, persona, "approved", phaseId, comment == null || comment.isBlank() ? "Approved" : comment);
 
+        if (wf.isEpic() && phaseId.equals(packs.pack().epicFlow().splitAfter())) {
+            List<Map<String, Object>> breakdown = readStories(wf);
+            String problem = storyProblem(breakdown);
+            if (problem != null) {
+                // Undo the approval: nothing to split.
+                ps.status = PhaseState.AWAITING_APPROVAL;
+                ps.approvedBy = null;
+                ps.approvedAt = null;
+                ps.feedback.remove(ps.feedback.size() - 1);
+                wf.history.remove(wf.history.size() - 1);
+                throw ApiException.conflict("Cannot split the epic: " + problem + " Request changes and ask the architect for the story breakdown.");
+            }
+            splitEpic(wf, breakdown, persona);
+            writeStateFile(wf);
+            touch(wf);
+            return wf;
+        }
+
         int index = wf.phases.indexOf(ps);
         PhaseState next = index + 1 < wf.phases.size() ? wf.phases.get(index + 1) : null;
         if (next == null || next.agents.isEmpty()) {
@@ -233,6 +276,10 @@ public class WorkflowService {
             }
             wf.status = Workflow.COMPLETED;
             history(wf, persona, "completed", next == null ? phaseId : next.id, "Story is ready to deploy");
+            if (wf.parentKey != null) {
+                touch(wf);
+                storyCompleted(wf, persona);
+            }
         } else {
             if (PhaseState.LOCKED.equals(next.status)) {
                 next.status = PhaseState.READY;
@@ -240,7 +287,7 @@ public class WorkflowService {
             wf.currentPhase = next.id;
             history(wf, persona, "opened", next.id, next.title + " is ready for " + next.persona);
         }
-        jira.commentAsync(key, "[AIDLC] " + ps.title + " approved by " + persona
+        comment(wf, "[AIDLC] " + ps.title + " approved by " + persona
                 + (comment == null || comment.isBlank() ? "" : ": " + comment)
                 + (Workflow.COMPLETED.equals(wf.status) ? ". The story is ready to deploy." : ". Next: " + next.title + "."));
         writeStateFile(wf);
@@ -261,7 +308,7 @@ public class WorkflowService {
         ps.status = PhaseState.CHANGES_REQUESTED;
         ps.feedback.add(feedback(persona, "changes", comment));
         history(wf, persona, "changes_requested", phaseId, comment);
-        jira.commentAsync(key, "[AIDLC] " + ps.title + ": changes requested by " + persona + ": " + comment);
+        comment(wf, "[AIDLC] " + ps.title + ": changes requested by " + persona + ": " + comment);
         touch(wf);
         return wf;
     }
@@ -278,6 +325,295 @@ public class WorkflowService {
     /** Runs left "running" by a previous process cannot finish any more. */
     public synchronized void failOrphanedRun(String key, String phaseId, String runId) {
         finishRun(key, phaseId, runId, "failed", "agent", "?", Map.of(), null, "Workflow Manager restarted during the run");
+    }
+
+    // ---- epics ----------------------------------------------------------------------------------
+
+    /** The architect's breakdown: {"stories": [...]} or a bare array in <splitAfter>/stories.json. */
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> readStories(Workflow epic) {
+        Path file = store.docsDir(epic.key).resolve(packs.pack().epicFlow().splitAfter()).resolve("stories.json");
+        if (!Files.isRegularFile(file)) {
+            return null;
+        }
+        try {
+            Object parsed = Json.MAPPER.readValue(file.toFile(), Object.class);
+            Object list = parsed instanceof Map<?, ?> m ? m.get("stories") : parsed;
+            if (!(list instanceof List<?> items)) {
+                return List.of();
+            }
+            List<Map<String, Object>> result = new ArrayList<>();
+            for (Object item : items) {
+                if (item instanceof Map<?, ?> story) {
+                    result.add((Map<String, Object>) story);
+                }
+            }
+            return result;
+        } catch (Exception e) {
+            log.warn("Unreadable stories.json for {}: {}", epic.key, e.getMessage());
+            return List.of();
+        }
+    }
+
+    /** Null when the breakdown can be split, otherwise what is wrong with it. */
+    private static String storyProblem(List<Map<String, Object>> stories) {
+        if (stories == null) {
+            return "the architect did not write stories.json.";
+        }
+        if (stories.isEmpty()) {
+            return "stories.json has no stories (or is not valid JSON).";
+        }
+        for (int i = 0; i < stories.size(); i++) {
+            if (text(stories.get(i).get("title")) == null) {
+                return "story " + (i + 1) + " in stories.json has no title.";
+            }
+        }
+        if (stories.size() > 20) {
+            return "stories.json has " + stories.size() + " stories; split the epic into at most 20.";
+        }
+        return null;
+    }
+
+    /** Creates one story workflow per entry; only the first is open, the rest wait their turn. */
+    private void splitEpic(Workflow epic, List<Map<String, Object>> breakdown, String persona) {
+        EpicFlow flow = packs.pack().epicFlow();
+        Path epicDocs = store.docsDir(epic.key);
+        String baseBranch = text(epic.state.get("baseBranch"));
+        if (baseBranch == null) {
+            baseBranch = epic.repos.isEmpty() || epic.repos.get(0).defaultBranch == null ? "main" : epic.repos.get(0).defaultBranch;
+        }
+        String previousBranch = null;
+        int count = breakdown.size();
+        for (int i = 0; i < count; i++) {
+            Map<String, Object> item = breakdown.get(i);
+            String key = epic.key + "-S" + (i + 1);
+            if (store.exists(key)) {
+                throw ApiException.conflict("Story " + key + " already exists. Remove it (or reset the demo) before splitting " + epic.key + " again.");
+            }
+            Workflow story = new Workflow();
+            story.key = key;
+            story.type = Workflow.TYPE_STORY;
+            story.parentKey = epic.key;
+            story.parentTitle = epic.title;
+            story.order = i + 1;
+            story.storyCount = count;
+            story.title = text(item.get("title"));
+            story.source = "epic";
+            story.jiraUrl = epic.jiraUrl;
+            story.createdAt = now();
+            story.updatedAt = story.createdAt;
+            story.createdBy = persona;
+            story.requirement = storyRequirement(epic, story, item);
+            String branch = text(item.get("branch"));
+            if (branch == null || !branch.matches("[A-Za-z0-9._/-]+")) {
+                branch = "feature/" + key + "-" + slug(story.title);
+            }
+            String storyBase = previousBranch == null ? baseBranch : previousBranch;
+            for (Workflow.Repo r : epic.repos) {
+                Workflow.Repo copy = new Workflow.Repo();
+                copy.name = r.name;
+                copy.url = r.url;
+                copy.defaultBranch = r.defaultBranch;
+                copy.branch = branch;
+                story.repos.add(copy);
+            }
+            boolean reached = false;
+            for (Phase phase : packs.pack().phases()) {
+                PhaseState ps = phaseState(phase);
+                if (phase.id().equals(flow.storyStartsAt())) {
+                    reached = true;
+                }
+                if (!reached) {
+                    ps.status = PhaseState.APPROVED;
+                    ps.completedAt = story.createdAt;
+                    ps.approvedAt = story.createdAt;
+                    ps.approvedBy = epic.phase(phase.id()) != null ? epic.phase(phase.id()).approvedBy : persona;
+                    if (phase.id().equals("requirement")) {
+                        ps.summary = "Story " + story.order + " of " + count + " from epic " + epic.key;
+                        ps.artifacts.add("requirement.md");
+                        ps.artifacts.add("epic.md");
+                    } else if (epic.phase(phase.id()) != null) {
+                        Path from = epicDocs.resolve(phase.id());
+                        Path to = store.docsDir(key).resolve(phase.id());
+                        if (Files.isDirectory(from)) {
+                            FileUtil.copyTree(from, to);
+                        }
+                        ps.artifacts = FileUtil.listFiles(to).stream().map(f -> phase.id() + "/" + f).toList();
+                        ps.summary = "From epic " + epic.key + ": " + (epic.phase(phase.id()).summary == null ? "" : epic.phase(phase.id()).summary);
+                    } else {
+                        ps.summary = "Not run for stories of an epic";
+                    }
+                } else if (phase.id().equals(flow.storyStartsAt())) {
+                    ps.status = i == 0 ? PhaseState.READY : PhaseState.LOCKED;
+                }
+                story.phases.add(ps);
+            }
+            story.currentPhase = flow.storyStartsAt();
+            story.status = i == 0 ? Workflow.IN_PROGRESS : Workflow.QUEUED;
+            story.state.put("key", key);
+            story.state.put("title", story.title);
+            story.state.put("type", Workflow.TYPE_STORY);
+            story.state.put("epic", epic.key);
+            story.state.put("storyOrder", story.order);
+            story.state.put("storyCount", count);
+            story.state.put("branch", branch);
+            story.state.put("baseBranch", storyBase);
+            history(story, persona, "created", "requirement", "Story " + story.order + " of " + count + " split from epic " + epic.key);
+            history(story, persona, i == 0 ? "opened" : "queued", flow.storyStartsAt(), i == 0
+                    ? "First story of the epic: ready for the developer"
+                    : "Waits until " + epic.key + "-S" + i + " is ready to deploy");
+            FileUtil.write(store.docsDir(key).resolve("requirement.md"), story.requirement);
+            FileUtil.write(store.docsDir(key).resolve("epic.md"), epic.requirement == null ? "" : epic.requirement);
+            writeStateFile(story);
+            store.save(story);
+            epic.stories.add(key);
+            previousBranch = branch;
+        }
+        PhaseState stories = epic.phase(Workflow.STORIES_PHASE);
+        if (stories != null) {
+            stories.status = PhaseState.READY;
+            stories.startedAt = now();
+            stories.summary = "0 of " + count + " stories ready to deploy. Next: " + epic.key + "-S1";
+            epic.currentPhase = stories.id;
+        }
+        history(epic, persona, "split", flow.splitAfter(), "Split into " + count + " stories: "
+                + String.join(", ", epic.stories) + ". They run one at a time.");
+        comment(epic, "[AIDLC] Epic split into " + count + " stories by the architect: "
+                + String.join("; ", epic.stories.stream().map(k -> k + " " + store.load(k).title).toList())
+                + ". They run one at a time, starting with " + epic.key + "-S1.");
+    }
+
+    /** A story is ready to deploy: open the next one, or finish the epic. */
+    private void storyCompleted(Workflow story, String persona) {
+        Workflow epic = store.load(story.parentKey);
+        if (epic == null) {
+            return;
+        }
+        String startsAt = packs.pack().epicFlow().storyStartsAt();
+        int done = 0;
+        Workflow next = null;
+        for (String key : epic.stories) {
+            Workflow s = key.equals(story.key) ? story : store.load(key);
+            if (s == null) {
+                continue;
+            }
+            if (Workflow.COMPLETED.equals(s.status)) {
+                done++;
+            } else if (next == null) {
+                next = s;
+            }
+        }
+        if (next != null && Workflow.QUEUED.equals(next.status)) {
+            next.status = Workflow.IN_PROGRESS;
+            PhaseState first = next.phase(startsAt);
+            if (first != null && PhaseState.LOCKED.equals(first.status)) {
+                first.status = PhaseState.READY;
+            }
+            next.currentPhase = startsAt;
+            history(next, persona, "opened", startsAt, story.key + " is ready to deploy, so this story is open for the developer");
+            writeStateFile(next);
+            touch(next);
+        }
+        PhaseState stories = epic.phase(Workflow.STORIES_PHASE);
+        int total = epic.stories.size();
+        if (done >= total) {
+            if (stories != null) {
+                stories.status = PhaseState.APPROVED;
+                stories.completedAt = now();
+                stories.approvedBy = persona;
+                stories.approvedAt = stories.completedAt;
+                stories.summary = "All " + total + " stories are ready to deploy";
+            }
+            epic.status = Workflow.COMPLETED;
+            history(epic, persona, "completed", Workflow.STORIES_PHASE, "All " + total + " stories are ready to deploy");
+            comment(epic, "[AIDLC] All " + total + " stories of the epic are ready to deploy.");
+        } else {
+            if (stories != null) {
+                stories.summary = done + " of " + total + " stories ready to deploy. Next: " + (next == null ? "?" : next.key);
+            }
+            history(epic, persona, "story_done", Workflow.STORIES_PHASE, story.key + " is ready to deploy ("
+                    + done + " of " + total + "). Next: " + (next == null ? "?" : next.key));
+        }
+        writeStateFile(epic);
+        touch(epic);
+    }
+
+    private static String storyRequirement(Workflow epic, Workflow story, Map<String, Object> item) {
+        StringBuilder md = new StringBuilder("# ").append(story.key).append(": ").append(story.title).append("\n\n");
+        md.append("Story ").append(story.order).append(" of ").append(story.storyCount).append(" of epic **")
+                .append(epic.key).append(": ").append(epic.title).append("**. The whole epic is in `epic.md`; ")
+                .append("its analysis and design are in `sme/` and `architecture/`. Deliver only this story.\n\n");
+        String description = text(item.get("description"));
+        if (description != null) {
+            md.append(description).append("\n\n");
+        }
+        Object criteria = item.get("acceptanceCriteria");
+        if (criteria instanceof List<?> list && !list.isEmpty()) {
+            md.append("## Acceptance criteria\n\n");
+            list.forEach(c -> md.append("- ").append(c).append("\n"));
+            md.append("\n");
+        } else if (text(criteria) != null) {
+            md.append("## Acceptance criteria\n\n").append(text(criteria)).append("\n\n");
+        }
+        Object repos = item.get("repos");
+        if (repos instanceof List<?> list && !list.isEmpty()) {
+            md.append("Repositories: ").append(String.join(", ", list.stream().map(String::valueOf).toList())).append("\n");
+        }
+        return md.toString();
+    }
+
+    private static String slug(String title) {
+        String s = title.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("(^-+|-+$)", "");
+        if (s.length() > 40) {
+            s = s.substring(0, 40).replaceAll("-+$", "");
+        }
+        return s.isEmpty() ? "story" : s;
+    }
+
+    /** For an epic, a fresh view of its stories (status, phase, branch). */
+    private void fillStoryRefs(Workflow wf) {
+        wf.storyRefs = new ArrayList<>();
+        if (!wf.isEpic()) {
+            return;
+        }
+        for (String key : wf.stories) {
+            Workflow s = store.load(key);
+            if (s == null) {
+                continue;
+            }
+            Workflow.StoryRef ref = new Workflow.StoryRef();
+            ref.key = s.key;
+            ref.title = s.title;
+            ref.order = s.order;
+            ref.status = s.status;
+            ref.currentPhase = s.currentPhase;
+            PhaseState current = s.phase(s.currentPhase);
+            ref.currentPhaseTitle = current == null ? null : current.title;
+            ref.phaseStatus = current == null ? null : current.status;
+            ref.branch = text(s.state.get("branch"));
+            ref.summary = current == null ? null : current.summary;
+            wf.storyRefs.add(ref);
+        }
+    }
+
+    /** Jira comments go to the story's own issue, or to its epic for stories split by the factory. */
+    private void comment(Workflow wf, String body) {
+        if (wf.parentKey != null) {
+            jira.commentAsync(wf.parentKey, body.replaceFirst("^\\[AIDLC\\]", "[AIDLC " + wf.key + "]"));
+        } else {
+            jira.commentAsync(wf.key, body);
+        }
+    }
+
+    private static PhaseState phaseState(Phase phase) {
+        PhaseState ps = new PhaseState();
+        ps.id = phase.id();
+        ps.title = phase.title();
+        ps.group = phase.group();
+        ps.persona = phase.persona();
+        ps.approver = phase.approver();
+        ps.agents = new ArrayList<>(phase.agents() == null ? List.of() : phase.agents());
+        return ps;
     }
 
     // ---- internals ------------------------------------------------------------------------------

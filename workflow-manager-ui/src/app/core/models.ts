@@ -55,7 +55,8 @@ export interface Harness {
 // Workflows
 // ---------------------------------------------------------------------------
 
-export type WorkflowStatus = 'in_progress' | 'completed';
+export type WorkflowStatus = 'in_progress' | 'completed' | 'queued';
+export type WorkflowType = 'story' | 'epic';
 
 export type PhaseStatus =
   | 'locked'
@@ -87,6 +88,8 @@ export interface WorkflowPhase {
   approver: PersonaId | null;
   agents: string[];
   status: PhaseStatus;
+  /** One line from the agent's state update (or the factory, for epic and story bookkeeping). */
+  summary?: string | null;
   startedAt: string | null;
   completedAt: string | null;
   approvedBy: PersonaId | null;
@@ -104,8 +107,29 @@ export interface HistoryEntry {
   detail: string;
 }
 
+export interface StoryRef {
+  key: string;
+  title: string;
+  order: number;
+  status: WorkflowStatus;
+  currentPhase: PhaseId;
+  currentPhaseTitle: string | null;
+  phaseStatus: PhaseStatus | null;
+  branch: string | null;
+  summary: string | null;
+}
+
 export interface Workflow {
   key: string;
+  type?: WorkflowType;
+  /** Story split from an epic: the epic, its title, this story's position and the story count. */
+  parentKey?: string | null;
+  parentTitle?: string | null;
+  order?: number | null;
+  storyCount?: number | null;
+  /** Epic: its stories in build order. */
+  stories?: string[];
+  storyRefs?: StoryRef[];
   title: string;
   jiraUrl: string | null;
   requirement: string;
@@ -123,6 +147,7 @@ export interface CreateWorkflowRequest {
   title?: string;
   requirement?: string;
   persona: PersonaId;
+  type?: WorkflowType;
 }
 
 export interface JiraPreview {
