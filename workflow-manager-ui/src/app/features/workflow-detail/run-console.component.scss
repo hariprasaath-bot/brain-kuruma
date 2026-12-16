@@ -451,6 +451,60 @@
   }
 }
 
+.think {
+  margin: 2px 0 2px 28px;
+  color: #7d8aa8;
+  font-style: italic;
+
+  summary {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    cursor: pointer;
+    list-style: none;
+    min-width: 0;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::before {
+      content: '▸';
+      font-style: normal;
+      color: #56627e;
+    }
+  }
+
+  &[open] summary::before {
+    content: '▾';
+  }
+
+  .think-label {
+    flex: none;
+    font-style: normal;
+    font-weight: 600;
+    color: #8f9bb8;
+  }
+
+  .think-preview {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  &[open] .think-preview {
+    display: none;
+  }
+
+  .think-body {
+    margin: 4px 0 6px 14px;
+    padding-left: 10px;
+    border-left: 2px solid #2c3550;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+}
+
 .raw {
   margin-left: 28px;
   color: #6b7898;

@@ -106,6 +106,8 @@ public class ClaudeCodeAdapter extends CliHarnessAdapter {
                     String ct = text(c, "type");
                     if ("text".equals(ct)) {
                         ctx.sink().text(text(c, "text"));
+                    } else if ("thinking".equals(ct)) {
+                        ctx.sink().thinking(text(c, "thinking"));
                     } else if ("tool_use".equals(ct)) {
                         ctx.sink().metrics().toolCall();
                         ctx.sink().tool(text(c, "name"), summarize(c.path("input")), "started");

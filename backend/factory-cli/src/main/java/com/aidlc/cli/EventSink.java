@@ -61,6 +61,13 @@ public class EventSink {
         }
     }
 
+    /** The model's reasoning, shown dimmed and collapsed in the run console. */
+    public void thinking(String text) {
+        if (text != null && !text.isBlank()) {
+            emit(RunEvent.of("thinking").text(text).build());
+        }
+    }
+
     /** Callers count the call in {@link Metrics#toolCall()} once, whatever events the harness sends. */
     public void tool(String tool, String detail, String status) {
         emit(RunEvent.of("tool").tool(tool).detail(truncate(detail, 400)).status(status).build());

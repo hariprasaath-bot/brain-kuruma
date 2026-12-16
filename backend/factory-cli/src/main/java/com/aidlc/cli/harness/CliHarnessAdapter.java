@@ -59,8 +59,13 @@ public abstract class CliHarnessAdapter implements HarnessAdapter {
             return 124;
         }
         stderr.join(3000);
+        onEnd(ctx);
         ctx.sink().usage();
         return process.exitValue();
+    }
+
+    /** Called once the harness's output has ended: flush anything buffered. */
+    protected void onEnd(RunContext ctx) {
     }
 
     private void handle(RunContext ctx, String line) {

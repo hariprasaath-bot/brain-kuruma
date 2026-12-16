@@ -27,6 +27,7 @@ type Entry =
   | { id: number; kind: 'banner'; tone: 'start' | 'succeeded' | 'failed' | 'cancelled'; text: string; ts: string }
   | { id: number; kind: 'step'; text: string; ts: string }
   | { id: number; kind: 'text'; text: string; ts: string }
+  | { id: number; kind: 'thinking'; text: string; ts: string }
   | { id: number; kind: 'tool'; tool: string; detail: string; status: ToolStatus; ts: string }
   | { id: number; kind: 'log'; level: LogLevel; text: string; ts: string }
   | { id: number; kind: 'artifact'; path: string; ts: string }
@@ -73,6 +74,10 @@ export class RunConsoleComponent {
 
   protected readonly fileName = fileName;
   protected readonly formatTime = formatTime;
+  protected readonly firstLine = (text: string): string => {
+    const line = (text ?? '').trim().split('\n')[0].replace(/[*_#`]/g, '');
+    return line.length > 110 ? `${line.slice(0, 110)}…` : line;
+  };
   protected readonly compact = compactNumber;
 
   private nextId = 0;
@@ -203,6 +208,15 @@ export class RunConsoleComponent {
           const last = list[list.length - 1];
           if (last && last.kind === 'text') return [...list.slice(0, -1), { ...last, text: last.text + chunk }];
           return [...list, { id: this.nextId++, kind: 'text', text: chunk, ts }];
+        });
+        break;
+      }
+      case 'thinking': {
+        const chunk = e.text ?? e.message ?? '';
+        this.entries.update((list) => {
+          const last = list[list.length - 1];
+          if (last && last.kind === 'thinking') return [...list.slice(0, -1), { ...last, text: `${last.text}\n\n${chunk}` }];
+          return [...list, { id: this.nextId++, kind: 'thinking', text: chunk, ts }];
         });
         break;
       }

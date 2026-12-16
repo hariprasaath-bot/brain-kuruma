@@ -72,10 +72,40 @@ public class CursorAdapter extends CliHarnessAdapter {
         return cmd;
     }
 
-    /** stream-json: system/init, assistant (message.content[].text), tool_call (started/completed), result. */
+    /** Thinking arrives as many small deltas; they are joined and sent as one block. */
+    private final StringBuilder thinking = new StringBuilder();
+
+    private void flushThinking(RunContext ctx) {
+        if (!thinking.isEmpty()) {
+            ctx.sink().thinking(thinking.toString().trim());
+            thinking.setLength(0);
+        }
+    }
+
+    @Override
+    protected void onEnd(RunContext ctx) {
+        flushThinking(ctx);
+    }
+
+    /**
+     * stream-json: system/init, thinking (delta/completed), assistant (message.content[].text),
+     * tool_call (started/completed), result. Anything else is dropped unless AIDLC_DEBUG is set,
+     * so the console never shows raw JSON.
+     */
     @Override
     protected void onJson(RunContext ctx, JsonNode node) {
         String type = text(node, "type");
+        if ("thinking".equals(type)) {
+            String delta = text(node, "text");
+            if (delta != null) {
+                thinking.append(delta);
+            }
+            if ("completed".equals(text(node, "subtype"))) {
+                flushThinking(ctx);
+            }
+            return;
+        }
+        flushThinking(ctx);
         if (type == null) {
             ctx.sink().raw(node.toString());
             return;
@@ -87,6 +117,8 @@ public class CursorAdapter extends CliHarnessAdapter {
                 for (JsonNode c : node.path("message").path("content")) {
                     if ("text".equals(text(c, "type"))) {
                         ctx.sink().text(text(c, "text"));
+                    } else if ("thinking".equals(text(c, "type"))) {
+                        ctx.sink().thinking(text(c, "thinking") != null ? text(c, "thinking") : text(c, "text"));
                     }
                 }
             }
@@ -115,7 +147,13 @@ public class CursorAdapter extends CliHarnessAdapter {
             case "user" -> {
                 // our own kickoff message echoed back
             }
-            default -> ctx.sink().raw(node.toString());
+            default -> {
+                if (node.path("is_error").asBoolean(false) || node.has("error")) {
+                    ctx.sink().error("cursor: " + (node.has("error") ? node.path("error").toString() : text(node, "result")));
+                } else if (System.getenv("AIDLC_DEBUG") != null) {
+                    ctx.sink().raw(node.toString());
+                }
+            }
         }
     }
 }

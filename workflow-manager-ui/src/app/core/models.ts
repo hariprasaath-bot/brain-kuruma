@@ -206,6 +206,7 @@ export interface Run {
 export type RunEventType =
   | 'step'
   | 'text'
+  | 'thinking'
   | 'tool'
   | 'usage'
   | 'artifact'

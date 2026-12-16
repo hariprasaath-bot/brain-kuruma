@@ -132,6 +132,12 @@
           @case ('text') {
             <div class="prose"><div class="prose-md" [innerHTML]="prose(e.text)"></div>@if (isRunning() && $last) {<span class="caret"></span>}</div>
           }
+          @case ('thinking') {
+            <details class="think">
+              <summary><span class="think-label">Thinking</span><span class="think-preview">{{ firstLine(e.text) }}</span></summary>
+              <div class="think-body">{{ e.text }}</div>
+            </details>
+          }
           @case ('tool') {
             <div class="line tool t-{{ e.status }}">
               <span class="tico">

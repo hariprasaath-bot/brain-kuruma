@@ -125,6 +125,7 @@ public class OpenCodeAdapter extends CliHarnessAdapter {
         }
         switch (type) {
             case "text" -> ctx.sink().text(text(part, "text"));
+            case "reasoning" -> ctx.sink().thinking(text(part, "text"));
             case "tool_use", "tool" -> {
                 JsonNode state = part.path("state");
                 String status = text(state, "status");
