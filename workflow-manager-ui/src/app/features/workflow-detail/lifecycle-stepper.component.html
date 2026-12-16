@@ -1,0 +1,41 @@
+<div class="stepper scroll-thin">
+  @for (seg of segments(); track seg.phases[0].id) {
+    <div class="segment" [class.grouped]="!!seg.group" [style.flex-grow]="seg.phases.length">
+      <div class="bracket-zone">
+        @if (seg.group) {
+          <div class="bracket"><span>{{ seg.group }}</span></div>
+        }
+      </div>
+      <div class="nodes">
+        @for (p of seg.phases; track p.id) {
+          <button
+            type="button"
+            class="node tone-{{ meta(p.status).tone }}"
+            [class.selected]="p.id === selectedId()"
+            [class.current]="p.id === currentId()"
+            [class.running]="p.status === 'running'"
+            [attr.aria-current]="p.id === selectedId() ? 'step' : null"
+            [attr.title]="p.title + ' — ' + meta(p.status).label"
+            (click)="phaseSelect.emit(p.id)"
+          >
+            <span class="track">
+              <span class="line left" [class.hidden]="p.index === 0" [class.done]="prevApproved(p)"></span>
+              <span class="line right" [class.hidden]="p.index === lastIndex()" [class.done]="p.status === 'approved'"></span>
+              <span class="dot">
+                <app-icon [name]="meta(p.status).icon" [size]="16" [stroke]="2.2" />
+              </span>
+              @if (p.persona) {
+                <span class="owner"><app-persona-badge [personaId]="p.persona" [size]="18" /></span>
+              }
+            </span>
+            <span class="title">{{ p.title }}</span>
+            <span class="status">{{ meta(p.status).label }}</span>
+            @if (p.id === currentId()) {
+              <span class="current-tag">current</span>
+            }
+          </button>
+        }
+      </div>
+    </div>
+  }
+</div>

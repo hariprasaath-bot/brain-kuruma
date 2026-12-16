@@ -1,0 +1,85 @@
+# The lifecycle a Jira story moves through. Order matters.
+# A phase with agents runs one agent, then waits at a gate for its approver.
+# Approving moves the workflow to the next phase. Artifacts of every earlier
+# phase are copied into the next run's workspace: they are the state.
+phases:
+  - id: requirement
+    title: Requirement
+    group: Discovery
+    persona: product-owner
+    approver: product-owner
+    agents: []
+    outputs: [requirement.md]
+    description: The story and requirements written in Jira by the Product Owner.
+
+  - id: sme
+    title: SME analysis
+    group: Discovery
+    persona: team-lead
+    approver: team-lead
+    agents: [sme]
+    outputs: [sme-analysis.md, repos.json]
+    description: Pick the repositories, clone them, analyse the code and write SME level steps.
+
+  - id: architecture
+    title: Architecture
+    group: Design
+    persona: architect
+    approver: architect
+    agents: [architect]
+    outputs: [architecture.md, branching.md]
+    description: Target design, ADRs, impacted components and the branching strategy.
+
+  - id: dev-plan
+    title: Plan
+    group: Development
+    persona: developer
+    approver: developer
+    agents: [planner]
+    outputs: [plan.md]
+    description: Task-by-task implementation plan that follows the architecture and branching strategy.
+
+  - id: dev-build
+    title: Build
+    group: Development
+    persona: developer
+    approver: developer
+    agents: [builder]
+    outputs: [build-report.md]
+    description: Create the branch, write code and tests, build, commit and push.
+
+  - id: dev-review
+    title: Review
+    group: Development
+    persona: developer
+    approver: developer
+    agents: [reviewer]
+    outputs: [review.md]
+    description: Pull the branch, review against the plan and the rules, verify the build.
+
+  - id: uat-deploy
+    title: UAT deploy
+    group: Release
+    persona: devops
+    approver: devops
+    agents: [deployer]
+    outputs: [deployment.md]
+    description: Build the jar from the branch and start it locally as the UAT environment.
+
+  - id: qa-verify
+    title: QA verify
+    group: Release
+    persona: qa
+    approver: qa
+    agents: [qa]
+    outputs: [qa-report.md]
+    description: Check the deployed endpoints and the test coverage report. Functional UI tests are bypassed in this POC.
+
+  - id: ready
+    title: Ready to deploy
+    group: Release
+    persona: devops
+    approver: devops
+    agents: []
+    outputs: []
+    description: Every gate passed. The change can go to production.

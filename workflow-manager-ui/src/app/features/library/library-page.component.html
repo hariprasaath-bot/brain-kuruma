@@ -1,0 +1,155 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Library</h1>
+      <p>The AIDLC pack: agents, rules, skills, knowledge and MCP configuration used by every run.</p>
+    </div>
+    <div class="row">
+      <label class="switch">
+        <input type="checkbox" [checked]="onlyMine()" (change)="onlyMine.set($any($event.target).checked)" />
+        Only my persona
+      </label>
+      @if (onlyMine()) {
+        <app-persona-badge [personaId]="personas.selectedId()" [size]="24" [showName]="true" />
+      }
+    </div>
+  </div>
+
+  <div class="tabs">
+    @for (t of tabs; track t.id) {
+      <button type="button" [class.active]="tab() === t.id" (click)="setTab(t.id)">
+        <app-icon [name]="t.icon" [size]="14" /> {{ t.label }}
+        <span class="count">{{ counts()[t.id] }}</span>
+      </button>
+    }
+  </div>
+
+  @if (error() && !library()) {
+    <div class="mt"><app-error [message]="error()" (retry)="reload()" /></div>
+  } @else if (loading() && !library()) {
+    <app-loading label="Loading library…" />
+  } @else {
+    <div class="split">
+      <!-- List -->
+      <aside class="card list">
+        <div class="search">
+          <app-icon name="search" [size]="14" />
+          <input class="input" placeholder="Filter" [value]="filter()" (input)="filter.set($any($event.target).value)" />
+        </div>
+        <ul class="scroll-thin">
+          @for (i of items(); track i.path) {
+            <li>
+              <button type="button" class="item" [class.active]="i.path === selectedPath()" (click)="open(i.path)">
+                <span class="it">
+                  <span class="nm">{{ i.title }}</span>
+                  @if (i.tag) {
+                    <span class="tag {{ appliesClass(i.tag) }}">{{ i.tag }}</span>
+                  }
+                </span>
+                @if (i.subtitle) {
+                  <span class="sub">{{ i.subtitle }}</span>
+                }
+                @if (i.persona || i.chips.length) {
+                  <span class="chips">
+                    @if (i.persona) {
+                      <span class="chip"><app-persona-badge [personaId]="i.persona" [size]="14" />{{ personas.name(i.persona) }}</span>
+                    }
+                    @for (c of i.chips.slice(0, 4); track c.label) {
+                      <span class="chip" [class.chip-accent]="c.accent">{{ c.label }}</span>
+                    }
+                    @if (i.chips.length > 4) {
+                      <span class="chip">+{{ i.chips.length - 4 }}</span>
+                    }
+                  </span>
+                }
+              </button>
+            </li>
+          } @empty {
+            <li>
+              <app-empty
+                icon="library"
+                [title]="'No ' + tab() + ' found'"
+                [text]="onlyMine() ? 'Nothing in this section is used by your persona. Turn off “Only my persona” to see everything.' : 'This section of the pack is empty.'"
+              />
+            </li>
+          }
+        </ul>
+      </aside>
+
+      <!-- Viewer -->
+      <section class="card viewer">
+        @if (selectedPath(); as path) {
+          <header class="vh">
+            <div class="grow">
+              <div class="vt">
+                <h2>{{ selected()?.title ?? path }}</h2>
+                @if (selected()?.tag; as tag) {
+                  <span class="tag {{ appliesClass(tag) }}">applies: {{ tag }}</span>
+                }
+              </div>
+              <div class="mono vp">{{ path }}</div>
+              @if (selected(); as s) {
+                @if (s.persona || s.chips.length) {
+                  <div class="chips vc">
+                    @if (s.persona) {
+                      <span class="chip"><app-persona-badge [personaId]="s.persona" [size]="14" />{{ personas.name(s.persona) }}</span>
+                    }
+                    @for (c of s.chips; track c.label) {
+                      <span class="chip" [class.chip-accent]="c.accent">
+                        @if (c.icon) {
+                          <app-icon [name]="c.icon" [size]="12" />
+                        }
+                        {{ c.label }}
+                      </span>
+                    }
+                  </div>
+                }
+              }
+            </div>
+            <div class="row va">
+              @if (editing()) {
+                <button class="btn btn-ghost btn-sm" type="button" (click)="cancelEdit()" [disabled]="publishing()">Cancel</button>
+                <button class="btn btn-primary btn-sm" type="button" (click)="publish()" [disabled]="publishing() || !dirty()">
+                  <app-icon [name]="publishing() ? 'spinner' : 'upload'" [size]="14" /> Publish
+                </button>
+              } @else {
+                <button class="btn btn-secondary btn-sm" type="button" (click)="startEdit()" [disabled]="content() === null">
+                  <app-icon name="edit" [size]="14" /> Edit
+                </button>
+              }
+            </div>
+          </header>
+
+          @if (publishMsg(); as m) {
+            <div class="callout pm" [class.callout-green]="m.ok" [class.callout-red]="!m.ok">
+              <app-icon [name]="m.ok ? 'check' : 'alert'" [size]="15" /> {{ m.text }}
+            </div>
+          }
+
+          <div class="vb scroll-thin">
+            @if (contentLoading()) {
+              <app-loading label="Loading file…" />
+            } @else if (contentError()) {
+              <app-error [message]="contentError()" (retry)="open(path)" />
+            } @else if (editing()) {
+              <textarea
+                class="textarea mono editor"
+                spellcheck="false"
+                [ngModel]="draft()"
+                (ngModelChange)="draft.set($event)"
+              ></textarea>
+              <div class="hint row">
+                <app-icon name="info" [size]="13" />
+                {{ dirty() ? 'Unpublished changes' : 'No changes yet' }} — publishing updates the pack for every future run.
+              </div>
+            } @else {
+              <app-file-viewer [path]="path" [content]="content() ?? ''" />
+            }
+          </div>
+        } @else {
+          <app-empty icon="file" title="Select an item" text="Pick an agent, rule, skill, knowledge file or MCP config to view it." />
+        }
+      </section>
+    </div>
+  }
+</div>

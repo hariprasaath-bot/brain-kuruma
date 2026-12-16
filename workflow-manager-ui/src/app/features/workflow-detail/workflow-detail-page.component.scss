@@ -1,0 +1,150 @@
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: var(--muted);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--muted);
+    &:hover {
+      color: var(--accent);
+      text-decoration: none;
+    }
+  }
+  .sep {
+    color: var(--faint);
+  }
+  .mono {
+    color: var(--ink-2);
+    font-size: 12.5px;
+  }
+}
+
+.head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 24px;
+  padding: 20px 24px;
+  margin-bottom: 16px;
+}
+
+.h-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  &:hover {
+    text-decoration: none;
+    background: #e0e7ff;
+  }
+}
+
+h1 {
+  margin: 10px 0 6px;
+  font-size: 22px;
+  font-weight: 680;
+}
+
+.h-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+  .dot {
+    color: var(--faint);
+  }
+}
+
+.repos {
+  margin-top: 12px;
+}
+
+.h-side {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.req {
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+
+.req-text {
+  margin: 0;
+  max-height: 260px;
+  overflow: auto;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  color: var(--ink-2);
+}
+
+.stepper-card {
+  padding: 8px 10px 10px;
+  margin-bottom: 16px;
+}
+
+.stale {
+  margin-bottom: 16px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 16px;
+  align-items: start;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+@media (min-width: 1600px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 420px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .head {
+    grid-template-columns: 1fr;
+  }
+}

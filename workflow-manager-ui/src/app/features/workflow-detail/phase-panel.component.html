@@ -1,0 +1,212 @@
+<section class="card panel">
+  <header class="ph">
+    <div class="grow">
+      <div class="eyebrow">
+        Phase {{ phase().index + 1 }}@if (phase().group) { · {{ phase().group }} }
+      </div>
+      <h2>{{ phase().title }}</h2>
+    </div>
+    <app-status-badge [status]="phase().status" />
+  </header>
+
+  <div class="body">
+    @if (phase().description) {
+      <p class="desc">{{ phase().description }}</p>
+    }
+
+    <div class="meta">
+      <div class="m">
+        <span class="eyebrow">Owner</span>
+        @if (phase().persona) {
+          <app-persona-badge [personaId]="phase().persona" [size]="22" [showName]="true" />
+        } @else {
+          <span class="muted">Jira</span>
+        }
+      </div>
+      <div class="m">
+        <span class="eyebrow">Approver</span>
+        @if (phase().approver) {
+          <app-persona-badge [personaId]="phase().approver" [size]="22" [showName]="true" />
+        } @else {
+          <span class="muted">—</span>
+        }
+      </div>
+      @if (phase().startedAt) {
+        <div class="m">
+          <span class="eyebrow">Started</span>
+          <span class="v">{{ formatDateTime(phase().startedAt) }}</span>
+        </div>
+      }
+      @if (phase().approvedAt) {
+        <div class="m">
+          <span class="eyebrow">Approved</span>
+          <span class="v">{{ formatDateTime(phase().approvedAt) }} · {{ personas.name(phase().approvedBy) }}</span>
+        </div>
+      }
+    </div>
+
+    @if (phase().outputs.length || phaseArtifacts().length) {
+      <div class="outputs">
+        <span class="eyebrow">Outputs</span>
+        <div class="chips">
+          @for (o of phase().outputs; track o) {
+            <span class="chip mono" title="Expected output"><app-icon name="file" [size]="12" />{{ o }}</span>
+          }
+          @for (a of phaseArtifacts(); track a) {
+            <button type="button" class="chip chip-accent mono" (click)="store.openArtifact(a)" title="Open artifact">
+              <app-icon name="eye" [size]="12" />{{ fileName(a) }}
+            </button>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- ===== Action area by state ===== -->
+    <div class="actions">
+      @if (isRequirement()) {
+        <div class="req">
+          <button type="button" class="req-toggle" (click)="requirementOpen.set(!requirementOpen())">
+            <app-icon [name]="requirementOpen() ? 'chevron-down' : 'chevron-right'" [size]="14" />
+            Requirement from Jira
+            @if (workflow().jiraUrl) {
+              <a [href]="workflow().jiraUrl" target="_blank" rel="noopener" (click)="$event.stopPropagation()" class="row ext">
+                {{ workflow().key }} <app-icon name="external" [size]="12" />
+              </a>
+            }
+          </button>
+          @if (requirementOpen()) {
+            <div class="req-body">
+              <app-markdown-viewer [content]="workflow().requirement || '_No requirement text_'" />
+            </div>
+          }
+        </div>
+      } @else if (isTerminal()) {
+        @if (phase().status === 'locked') {
+          <div class="callout callout-slate">
+            <app-icon name="lock" [size]="16" />
+            <span>The story becomes <strong>ready to deploy</strong> once QA approves the verification phase.</span>
+          </div>
+        } @else {
+          <div class="done">
+            <span class="done-ico"><app-icon name="check" [size]="22" [stroke]="2.4" /></span>
+            <div>
+              <h3>Ready to deploy</h3>
+              <p class="muted">Every phase of {{ workflow().key }} has been approved. Artifacts from each phase are in the panel on the right.</p>
+            </div>
+          </div>
+        }
+      } @else if (phase().status === 'locked') {
+        <div class="callout callout-slate">
+          <app-icon name="lock" [size]="16" />
+          <span>This phase unlocks when the previous phase is approved.</span>
+        </div>
+      } @else if (phase().status === 'running') {
+        <div class="callout callout-blue">
+          <app-icon name="spinner" [size]="16" />
+          <span class="grow">An agent is running for this phase. Follow it live in the run console.</span>
+          <button class="btn btn-sm btn-secondary" type="button" (click)="showConsole.emit()">
+            <app-icon name="terminal" [size]="14" /> View live run
+          </button>
+        </div>
+      } @else if (phase().status === 'awaiting_approval') {
+        <div class="callout callout-amber">
+          <app-icon name="eye" [size]="16" />
+          <span>The agent finished. Review the artifacts and the run output, then {{ approverName() }} approves or requests changes.</span>
+        </div>
+      } @else if (phase().status === 'approved') {
+        <div class="callout callout-green">
+          <app-icon name="check" [size]="16" />
+          <span>
+            Approved by <strong>{{ personas.name(phase().approvedBy) }}</strong>
+            @if (phase().approvedAt) { {{ relativeTime(phase().approvedAt) }} }.
+          </span>
+        </div>
+      } @else if (runnable()) {
+        @if (!isOwner()) {
+          <div class="callout callout-slate owner-hint">
+            <app-persona-badge [personaId]="phase().persona" [size]="28" />
+            <span class="grow">
+              <strong>{{ ownerName() }}</strong> owns this phase.
+              Switch persona to {{ ownerName() }} to run {{ phase().agents.length > 1 ? 'its agents' : 'its agent' }}.
+            </span>
+            <button class="btn btn-sm btn-primary" type="button" (click)="switchToOwner()">
+              <app-icon name="user" [size]="14" /> Act as {{ ownerName() }}
+            </button>
+          </div>
+        } @else {
+          @if (phase().status === 'failed') {
+            <div class="callout callout-red">
+              <app-icon name="alert" [size]="16" />
+              <span>The last run failed. Check the run console, then trigger the agent again.</span>
+            </div>
+          }
+          @if (composerAgent(); as agent) {
+            <app-agent-composer
+              [agent]="agent"
+              [phase]="phase()"
+              [workflow]="workflow()"
+              (triggered)="onTriggered($event)"
+              (back)="composerAgentId.set(null)"
+            />
+          } @else {
+            <div class="eyebrow">Agents available to you</div>
+            @if (!agents().length) {
+              <div class="callout callout-slate"><app-icon name="info" [size]="16" /> No agents of this phase are assigned to your persona.</div>
+            }
+            <div class="agents">
+              @for (a of agents(); track a.id) {
+                <button type="button" class="agent" (click)="composerAgentId.set(a.id)">
+                  <span class="a-ico"><app-icon [name]="a.icon" [size]="18" /></span>
+                  <span class="a-body">
+                    <span class="a-nm">{{ a.name }}</span>
+                    @if (a.description) {
+                      <span class="a-ds">{{ a.description }}</span>
+                    }
+                    @if (a.skills.length) {
+                      <span class="chips">
+                        @for (s of a.skills; track s) {
+                          <span class="chip">{{ s }}</span>
+                        }
+                      </span>
+                    }
+                  </span>
+                  <app-icon name="arrow-right" [size]="16" class="go" />
+                </button>
+              }
+            </div>
+          }
+        }
+      }
+    </div>
+
+    @if (feedback().length) {
+      <div class="feedback">
+        <div class="eyebrow row">
+          <app-icon name="message" [size]="13" /> Review feedback
+          @if (hasChangeRequests() && runnable()) {
+            <span class="tag tag-amber">included in next run</span>
+          }
+        </div>
+        <ul>
+          @for (f of feedback(); track $index) {
+            <li [class.changes]="f.type === 'changes'">
+              <app-persona-badge [personaId]="f.by" [size]="22" />
+              <div class="grow">
+                <div class="fh">
+                  <strong>{{ personas.name(f.by) }}</strong>
+                  <span class="tag" [class.tag-green]="f.type === 'approve'" [class.tag-amber]="f.type === 'changes'">
+                    {{ f.type === 'approve' ? 'approved' : 'changes requested' }}
+                  </span>
+                  <span class="muted t">{{ relativeTime(f.at) }}</span>
+                </div>
+                @if (f.comment) {
+                  <p>{{ f.comment }}</p>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+  </div>
+</section>

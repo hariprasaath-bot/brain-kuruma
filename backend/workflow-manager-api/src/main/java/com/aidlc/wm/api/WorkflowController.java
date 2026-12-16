@@ -1,0 +1,119 @@
+package com.aidlc.wm.api;
+
+import com.aidlc.core.FileUtil;
+import com.aidlc.wm.jira.JiraClient;
+import com.aidlc.wm.run.Run;
+import com.aidlc.wm.run.RunService;
+import com.aidlc.wm.workflow.Workflow;
+import com.aidlc.wm.workflow.WorkflowService;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api")
+public class WorkflowController {
+
+    private final WorkflowService workflows;
+    private final RunService runs;
+    private final JiraClient jira;
+
+    public WorkflowController(WorkflowService workflows, RunService runs, JiraClient jira) {
+        this.workflows = workflows;
+        this.runs = runs;
+        this.jira = jira;
+    }
+
+    public record CreateRequest(String jiraKey, String title, String requirement, String persona) {
+    }
+
+    public record RunRequest(String agentId, String harness, String prompt, String persona) {
+    }
+
+    public record DecisionRequest(String persona, String comment) {
+    }
+
+    @GetMapping("/workflows")
+    public List<Workflow> list() {
+        return workflows.list();
+    }
+
+    @PostMapping("/workflows")
+    public Workflow create(@RequestBody CreateRequest body) {
+        return workflows.create(body.jiraKey(), body.title(), body.requirement(), body.persona());
+    }
+
+    @GetMapping("/jira/{key}")
+    public Map<String, Object> jira(@PathVariable String key) {
+        return jira.issue(key.trim().toUpperCase());
+    }
+
+    @GetMapping("/workflows/{key}")
+    public Workflow get(@PathVariable String key) {
+        return workflows.get(key);
+    }
+
+    @PostMapping("/workflows/{key}/phases/{phaseId}/runs")
+    public Run run(@PathVariable String key, @PathVariable String phaseId, @RequestBody RunRequest body) {
+        if (body.agentId() == null || body.agentId().isBlank()) {
+            throw ApiException.badRequest("agentId is required");
+        }
+        return runs.start(key, phaseId, body.agentId(), body.harness(), body.prompt(), body.persona());
+    }
+
+    @PostMapping("/workflows/{key}/phases/{phaseId}/approve")
+    public Workflow approve(@PathVariable String key, @PathVariable String phaseId, @RequestBody DecisionRequest body) {
+        return workflows.approve(key, phaseId, body.persona(), body.comment());
+    }
+
+    @PostMapping("/workflows/{key}/phases/{phaseId}/request-changes")
+    public Workflow requestChanges(@PathVariable String key, @PathVariable String phaseId, @RequestBody DecisionRequest body) {
+        return workflows.requestChanges(key, phaseId, body.persona(), body.comment());
+    }
+
+    @GetMapping("/workflows/{key}/runs")
+    public List<Run> runs(@PathVariable String key) {
+        return runs.forWorkflow(key);
+    }
+
+    @GetMapping("/workflows/{key}/artifacts")
+    public List<Map<String, Object>> artifacts(@PathVariable String key) throws Exception {
+        workflows.get(key);
+        Path docs = workflows.docsDir(key);
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (String rel : FileUtil.listFiles(docs)) {
+            if (rel.equals("state.json")) {
+                continue;
+            }
+            Path file = docs.resolve(rel);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("phase", rel.contains("/") ? rel.substring(0, rel.indexOf('/')) : "requirement");
+            m.put("path", rel);
+            m.put("size", Files.size(file));
+            m.put("updatedAt", Files.getLastModifiedTime(file).toInstant().toString());
+            result.add(m);
+        }
+        return result;
+    }
+
+    @GetMapping("/workflows/{key}/artifacts/content")
+    public Map<String, Object> artifact(@PathVariable String key, @RequestParam String path) {
+        workflows.get(key);
+        Path file = FileUtil.safeResolve(workflows.docsDir(key), path);
+        if (!Files.isRegularFile(file)) {
+            throw ApiException.notFound("No artifact " + path);
+        }
+        return Map.of("path", path, "content", FileUtil.read(file));
+    }
+}

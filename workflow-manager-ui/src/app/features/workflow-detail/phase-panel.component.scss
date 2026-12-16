@@ -1,0 +1,258 @@
+.ph {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 18px 20px 0;
+
+  h2 {
+    margin: 2px 0 0;
+    font-size: 18px;
+    font-weight: 650;
+  }
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px 20px 20px;
+}
+
+.desc {
+  margin: 0;
+  color: var(--ink-2);
+  max-width: 900px;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.m {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+
+  .eyebrow {
+    font-size: 10.5px;
+  }
+  .v {
+    font-weight: 520;
+  }
+}
+
+.outputs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  .eyebrow {
+    font-size: 10.5px;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  > .eyebrow {
+    margin-bottom: -4px;
+  }
+}
+
+.owner-hint {
+  align-items: center;
+}
+
+.agents {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.agent {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s;
+
+  &:hover {
+    border-color: var(--accent);
+    box-shadow: 0 6px 18px -8px rgb(79 70 229 / 0.35);
+    transform: translateY(-1px);
+    .go {
+      color: var(--accent);
+      transform: translateX(2px);
+    }
+  }
+}
+
+.a-ico {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex: none;
+}
+
+.a-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.a-nm {
+  font-weight: 650;
+}
+
+.a-ds {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.a-body .chips {
+  margin-top: 4px;
+}
+
+.go {
+  color: var(--faint);
+  margin-top: 10px;
+  transition:
+    transform 0.15s,
+    color 0.15s;
+}
+
+.req {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.req-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  background: var(--surface-2);
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+
+  .ext {
+    margin-left: auto;
+    gap: 4px;
+    font-size: 12.5px;
+    font-weight: 550;
+  }
+}
+
+.req-body {
+  padding: 14px 18px;
+  max-height: 420px;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+}
+
+.done {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, #f0fdf4, #ecfeff);
+  border: 1px solid #bbf7d0;
+
+  h3 {
+    margin: 0 0 2px;
+    font-size: 16px;
+    color: #166534;
+  }
+  p {
+    margin: 0;
+    font-size: 13px;
+  }
+}
+
+.done-ico {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--green);
+  color: #fff;
+  flex: none;
+}
+
+.feedback {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+
+  .eyebrow {
+    gap: 6px;
+  }
+  ul {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  li {
+    display: flex;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+
+    &.changes {
+      background: #fff7ed;
+      border-color: #fed7aa;
+    }
+  }
+  .fh {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .t {
+    font-size: 12px;
+    margin-left: auto;
+  }
+  p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--ink-2);
+    white-space: pre-wrap;
+  }
+}

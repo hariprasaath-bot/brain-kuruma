@@ -1,0 +1,45 @@
+# Personas shown in the Workflow Manager's persona dropdown.
+# agents   = agents this persona can trigger
+# approves = phases this persona signs off at the gate
+personas:
+  - id: product-owner
+    name: Product Owner
+    description: Writes the story and requirements in Jira
+    color: "#9333ea"
+    agents: []
+    approves: [requirement]
+
+  - id: team-lead
+    name: Team Lead
+    description: Starts the workflow from a Jira id and runs the SME agent
+    color: "#2563eb"
+    agents: [sme]
+    approves: [sme]
+
+  - id: architect
+    name: Architect
+    description: Designs the solution and the branching strategy
+    color: "#0891b2"
+    agents: [architect]
+    approves: [architecture]
+
+  - id: developer
+    name: Developer
+    description: Plans, builds and reviews the change
+    color: "#16a34a"
+    agents: [planner, builder, reviewer]
+    approves: [dev-plan, dev-build, dev-review]
+
+  - id: devops
+    name: DevOps
+    description: Deploys the reviewed build to UAT
+    color: "#ea580c"
+    agents: [deployer]
+    approves: [uat-deploy]
+
+  - id: qa
+    name: QA
+    description: Verifies UAT and the test coverage, then marks ready to deploy
+    color: "#db2777"
+    agents: [qa]
+    approves: [qa-verify]

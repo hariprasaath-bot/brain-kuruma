@@ -1,0 +1,15 @@
+{
+  "id": "jira",
+  "description": "Jira access for agents through the open-source mcp-atlassian server (read issues, add comments).",
+  "command": "uvx",
+  "args": ["mcp-atlassian"],
+  "env": {
+    "JIRA_URL": "${JIRA_URL}",
+    "JIRA_USERNAME": "${JIRA_USERNAME}",
+    "JIRA_API_TOKEN": "${JIRA_API_TOKEN}",
+    "JIRA_PERSONAL_TOKEN": "${JIRA_PERSONAL_TOKEN}",
+    "READ_ONLY_MODE": "false",
+    "ENABLED_TOOLS": "jira_get_issue,jira_search,jira_add_comment"
+  },
+  "notes": "Cloud: JIRA_USERNAME (email) + JIRA_API_TOKEN. Server/Data Center: JIRA_PERSONAL_TOKEN. Values come from Workflow Manager settings at run time; they are never written into the pack."
+}

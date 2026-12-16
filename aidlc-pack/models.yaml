@@ -1,0 +1,7 @@
+# Agents ask for a model alias, never a vendor model name.
+# The Workflow Manager's "Bring your own model" setting fills these at run time
+# (OpenAI-compatible base URL + model name + API key). Leave a value empty to use
+# the BYOM model for every alias.
+aliases:
+  strong: ""   # design, analysis, review
+  fast: ""     # planning, deploy, QA checks

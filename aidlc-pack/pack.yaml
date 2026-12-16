@@ -1,0 +1,21 @@
+# AIDLC pack: one vendor-neutral source for rules, skills, agents and knowledge.
+# The Factory CLI compiles this pack into each harness's native files at run time
+# (OpenCode, Cursor agent CLI, Claude Code). Nothing in here is harness specific.
+name: aidlc-pack
+version: 0.1.0
+description: AI-driven development lifecycle pack for Spring Boot + Angular teams (POC)
+
+# Where the parts live, relative to this file.
+personas: personas.yaml
+lifecycle: lifecycle.yaml
+models: models.yaml
+agents: agents/
+rules: rules/
+skills: skills/
+knowledge: knowledge/
+mcp: mcp/
+
+# Every agent run writes its artifacts here, inside the workspace.
+# {key} is the Jira key, {phase} the lifecycle phase id.
+docs_root: aidlc-docs/{key}
+phase_dir: aidlc-docs/{key}/{phase}

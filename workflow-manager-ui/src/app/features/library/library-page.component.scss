@@ -1,0 +1,173 @@
+.mt {
+  margin-top: 16px;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: 380px minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+  align-items: start;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 230px);
+  min-height: 320px;
+  overflow: hidden;
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 6px;
+    overflow: auto;
+    flex: 1;
+  }
+}
+
+.search {
+  position: relative;
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+
+  app-icon {
+    position: absolute;
+    left: 21px;
+    top: 21px;
+    color: var(--faint);
+  }
+  .input {
+    padding-left: 32px;
+    height: 34px;
+  }
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-3);
+  }
+  &.active {
+    background: var(--accent-soft);
+    border-color: #c7d2fe;
+  }
+  .chips {
+    margin-top: 2px;
+    gap: 4px;
+  }
+  .chip {
+    height: 20px;
+    font-size: 11px;
+    padding: 0 6px;
+  }
+}
+
+.it {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nm {
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.sub {
+  font-size: 12.5px;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.viewer {
+  display: flex;
+  flex-direction: column;
+  min-height: 420px;
+  max-height: calc(100vh - 230px);
+  overflow: hidden;
+}
+
+.vh {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.vt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  h2 {
+    margin: 0;
+    font-size: 17px;
+  }
+}
+
+.vp {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.vc {
+  margin-top: 10px;
+}
+
+.va {
+  flex: none;
+}
+
+.pm {
+  margin: 12px 20px 0;
+}
+
+.vb {
+  flex: 1;
+  overflow: auto;
+  padding: 18px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.editor {
+  flex: 1;
+  min-height: 420px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  resize: none;
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+@media (max-width: 1000px) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+  .list,
+  .viewer {
+    max-height: none;
+  }
+}

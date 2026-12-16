@@ -1,0 +1,116 @@
+# AIDLC software factory – POC
+
+A Jira story moves through the AIDLC lifecycle. At every phase a persona triggers an AI agent, watches it work live, and approves or sends it back.
+
+```
+requirement → SME → architecture → dev plan → dev build → dev review → UAT deploy → QA verify → ready to deploy
+   (Jira)    team lead  architect   ───────── developer ─────────────   devops       qa
+```
+
+| Part | What it is |
+|---|---|
+| `workflow-manager-ui/` | Angular 20 UI. Persona dropdown (no login), workflows, lifecycle page per story, live agent console, approvals, library, settings |
+| `backend/workflow-manager-api/` | Spring Boot API on :8080. Lifecycle and gates, Jira, settings, runs the Factory CLI as a subprocess and streams its events over SSE |
+| `backend/factory-cli/` | Spring Boot CLI. One agent run: fresh workspace → clone repos → compile the pack for the harness → run the harness → JSONL events on stdout → artifacts and state → clean up |
+| `backend/aidlc-core/` | Shared pack loader, run contract (spec, events, metrics) and MCP renderer |
+| `aidlc-pack/` | The vendor-agnostic AIDLC pack: personas, lifecycle, agents, rules, skills, knowledge base, Jira MCP |
+| `samples/demo-orders-service/` | Sample Spring Boot service the agents work on (JaCoCo, actuator) |
+| `docs/api-contract.md` | REST and SSE contract between the UI and the API |
+
+No database: Jira plus files. Workflows live in `data/workflows/<KEY>/` (`workflow.json` and `docs/`, which holds the artifacts each phase hands to the next). Runs live in `data/runs/<id>/` (`spec.json`, `events.jsonl`, `run.json`, `factory-cli.log`). Settings are stored in `data/settings.json` on this machine.
+
+## Run it
+
+Needs Java 21, Maven 3.9, Node 22 and git, plus at least one agent harness: OpenCode (`npm i -g opencode-ai`), Claude Code or the Cursor agent CLI.
+
+```powershell
+.\start.ps1
+```
+
+The script:
+1. Checks the tools and shows which harnesses are installed.
+2. Creates the local "GitLab" remote for the sample the first time (`scripts/init-sample-repo.ps1`, a bare repo in `samples/remotes/`).
+3. Builds the backend when a jar is missing or the Java sources changed. Add `-Rebuild` to force a build.
+4. Runs `npm install` for the UI when needed.
+5. Starts the API (:8080) and the UI (:4200) in two windows, waits until both answer and opens http://localhost:4200. Add `-NoBrowser` to skip that.
+
+Stop everything, including UAT apps, with:
+
+```powershell
+.\stop.ps1
+```
+
+If Windows blocks the scripts, run them once with `powershell -ExecutionPolicy Bypass -File .\start.ps1`. On macOS or Linux use `./start.sh`.
+
+Manual start:
+
+```powershell
+cd backend; mvn -q package -DskipTests; cd ..
+java -jar backend/workflow-manager-api/target/workflow-manager-api.jar
+cd workflow-manager-ui; npm install; npm start
+```
+
+## Demo script
+
+1. **Persona: Team Lead.** Click New workflow and enter a Jira key.
+   - Without Jira configured, demo mode asks for a title and requirement. Example: *DEMO-1 "Cancel an order before shipping": as a customer I want to cancel an order that has not shipped yet.*
+2. **SME phase.**
+   1. Pick the SME agent and a harness, add a prompt and Run.
+   2. The console streams the agent: it reads `knowledge/repos.yaml`, clones the repos it needs, scans the code and writes `sme-analysis.md` and `repos.json`.
+   3. The workspace is deleted afterwards.
+   4. Read the artifacts, then Approve or Request changes. Requested changes are fed back to the next run.
+3. **Persona: Architect.** The Architect gets a fresh workspace and the repos chosen in the SME phase. It writes `architecture.md`, `branching.md` and ADRs, and sets the feature branch.
+4. **Persona: Developer.** Three agents run in sequence:
+   - **Planning** writes `plan.md` on the architect's branch.
+   - **Build** creates the branch, commits and pushes, then writes `build-report.md`.
+   - **Review** pulls the branch and writes `review.md`.
+5. **Persona: DevOps.** The deploy agent builds the jar. The Factory CLI starts it on a free port, waits for `/actuator/health` and records the UAT URL in `deployment.md`.
+6. **Persona: QA.** The QA agent checks UAT health and the JaCoCo line coverage (70% threshold). Functional tests are bypassed in this POC. Approving moves the story to **Ready to deploy**.
+
+To run the demo again, click **Reset demo** on the Workflows page. It:
+- deletes all workflows and runs;
+- stops the UAT apps and clears the workspaces;
+- re-creates the sample git remote, so feature branches are gone.
+
+Settings, the pack and Jira issues stay as they are. The API equivalent is `POST /api/demo/reset`; `GET /api/demo/reset` shows what it would remove.
+
+At every step:
+- State is written in three places: the phase artifacts (including `state-update.json`), the Workflow Manager, and a Jira comment when Jira is configured.
+- Only the phase's persona can run it, and only its approver can approve it (otherwise the API answers 403).
+
+## Harnesses
+
+The pack stays neutral, and the Factory CLI compiles it into each harness's own files per run:
+
+| Harness | Files written in the workspace | Command | Model |
+|---|---|---|---|
+| OpenCode | `opencode.json` (BYOM provider, MCP, bash permissions), `.opencode/agent/<id>.md`, `.aidlc/rules/*.md` | `opencode run --format json --agent <id>` | **Bring your own model**: provider `byom` via `@ai-sdk/openai-compatible`, key from the `BYOM_API_KEY` env var |
+| Cursor agent CLI | `.cursor/rules/*.mdc`, `AGENTS.md`, `.cursor/mcp.json`, `.cursor/cli.json` | `cursor-agent -p --output-format stream-json --force` | Your Cursor account |
+| Claude Code | `CLAUDE.md`, `.claude/skills/`, `.mcp.json`, `.claude/settings.json` | `claude -p --output-format stream-json` | Your Claude account |
+
+Every harness gets the same `.aidlc/task.md`. It holds the role, the persona's prompt, gate feedback, inputs, outputs and skills. Each harness's output is normalised into one event stream: step, text, tool, usage, artifact, log and run.finished, with turns, tool calls, tokens, cost and failures.
+
+Install OpenCode with `npm i -g opencode-ai`. Then set **Settings → Bring your own model**: an OpenAI-compatible base URL (e.g. `http://localhost:11434/v1` for Ollama, or a LiteLLM gateway), the model name and an API key.
+
+Without BYOM, set **Settings → Harnesses → OpenCode model** to one of OpenCode's own models, e.g. `opencode/big-pickle` (free, no account needed; run `opencode models` to see the list). **Claude Code model** (`sonnet`, `opus`) and **Cursor model** work the same way; leave them empty for the harness default.
+
+Headless rules the Factory CLI applies:
+- Every OpenCode permission is allow or deny, never ask. In `opencode run`, "ask" is auto-rejected and ends the session.
+- The catch-all `"*": "deny"` comes first because OpenCode applies the last matching rule.
+- Agents may only leave their workspace for `samples/`, where the local demo remotes live.
+- Claude Code permissions go through `--allowedTools`, because Claude ignores `.claude/settings.json` in an untrusted folder.
+- Set `AIDLC_DEBUG=1` before starting the API to get OpenCode's own logs in the run console.
+
+## Jira
+
+Fill **Settings → Jira** with:
+- **Cloud:** base URL, email and API token.
+- **Server/Data Center:** base URL and a personal access token.
+
+The API reads the story (`/rest/api/2/issue/{key}`) and comments on run results and approvals.
+
+Agents get the Jira MCP server (`aidlc-pack/mcp/jira.json`, `uvx mcp-atlassian`), rendered per harness with environment references only. Preview it under Settings → MCP preview. Secrets never go into the pack, the workspace or URLs: the Factory CLI process gets them as environment variables.
+
+## GitLab
+
+Add your repositories to `aidlc-pack/knowledge/repos.yaml` (https URLs) and set **Settings → GitLab** (base URL and token). git authenticates through `GIT_CONFIG_*` environment variables (an `http.<base>.extraheader`), so tokens are never written into remotes.

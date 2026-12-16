@@ -1,0 +1,104 @@
+<div class="composer">
+  <div class="head">
+    <button class="btn btn-ghost btn-sm" type="button" (click)="back.emit()">
+      <app-icon name="chevron-left" [size]="14" /> Agents
+    </button>
+    <div class="agent">
+      <span class="ico"><app-icon [name]="agent().icon" [size]="18" /></span>
+      <div>
+        <div class="nm">{{ agent().name }}</div>
+        <div class="muted ds">{{ agent().description }}</div>
+      </div>
+    </div>
+  </div>
+
+  @if (agent().skills.length || agent().rules.length) {
+    <div class="chips ctx">
+      @for (s of agent().skills; track s) {
+        <span class="chip chip-accent"><app-icon name="sparkle" [size]="12" />{{ s }}</span>
+      }
+      @for (r of agent().rules; track r) {
+        <span class="chip"><app-icon name="rule" [size]="12" />{{ r }}</span>
+      }
+    </div>
+  }
+
+  <div class="field">
+    <div class="row lbl">
+      <label for="prompt">Prompt</label>
+      <span class="grow"></span>
+      <button class="btn btn-ghost btn-sm" type="button" (click)="resetPrompt()" title="Restore the suggested prompt">
+        <app-icon name="refresh" [size]="13" /> Suggested
+      </button>
+    </div>
+    <textarea id="prompt" class="textarea" rows="4" [ngModel]="prompt()" (ngModelChange)="prompt.set($event)" placeholder="Tell the agent what to do…"></textarea>
+    @if (changeRequests().length) {
+      <div class="hint row fb">
+        <app-icon name="message" [size]="13" />
+        This run will include {{ changeRequests().length }} change request{{ changeRequests().length > 1 ? 's' : '' }} from previous reviews.
+      </div>
+    }
+  </div>
+
+  <div class="field">
+    <span class="label">Harness</span>
+    @if (!harnesses().length) {
+      <div class="callout callout-slate"><app-icon name="info" [size]="15" /> No harness information from the API.</div>
+    }
+    <div class="harnesses">
+      @for (h of harnesses(); track h.id) {
+        <button
+          type="button"
+          class="harness"
+          [class.active]="h.id === harnessId()"
+          [class.unavailable]="!h.available"
+          [disabled]="!h.available"
+          [attr.title]="h.note"
+          (click)="selectHarness(h)"
+        >
+          <span class="hn">
+            <span class="avail" [class.on]="h.available"></span>
+            {{ h.name }}
+          </span>
+          <span class="tags">
+            @if (h.supportsByom) {
+              <span class="tag tag-accent">BYOM</span>
+            }
+            @if (!h.available) {
+              <span class="tag">Unavailable</span>
+            }
+          </span>
+          @if (h.note) {
+            <span class="note">{{ h.note }}</span>
+          }
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="model">
+      <app-icon name="cpu" [size]="16" />
+      <div>
+        <div class="eyebrow">Model</div>
+        <div class="mono mv">{{ model().label }}</div>
+        @if (model().hint) {
+          <div class="muted mh">{{ model().hint }}</div>
+        }
+      </div>
+    </div>
+    <span class="grow"></span>
+    @if (error()) {
+      <span class="err"><app-icon name="alert" [size]="14" /> {{ error() }}</span>
+    }
+    <button
+      class="btn btn-primary btn-lg"
+      type="button"
+      (click)="trigger()"
+      [disabled]="submitting() || !harnessId() || !prompt().trim()"
+    >
+      <app-icon [name]="submitting() ? 'spinner' : 'play'" [size]="15" />
+      Trigger agent
+    </button>
+  </div>
+</div>

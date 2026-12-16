@@ -1,0 +1,245 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Settings</h1>
+      <p>Model, integrations and harnesses used by the Factory CLI.</p>
+    </div>
+    <div class="row">
+      @if (saveMsg(); as m) {
+        <span class="save-msg" [class.ok]="m.ok" [class.bad]="!m.ok">
+          <app-icon [name]="m.ok ? 'check' : 'alert'" [size]="14" /> {{ m.text }}
+        </span>
+      }
+      @if (dirty()) {
+        <button class="btn btn-ghost" type="button" (click)="discard()" [disabled]="saving()">Discard</button>
+      }
+      <button class="btn btn-primary" type="button" (click)="save()" [disabled]="saving() || !dirty()">
+        <app-icon [name]="saving() ? 'spinner' : 'save'" [size]="15" /> Save changes
+      </button>
+    </div>
+  </div>
+
+  @if (loading() && !dirty() && !form.workspace.root && !loadError()) {
+    <app-loading label="Loading settings…" />
+  } @else {
+    @if (loadError()) {
+      <div class="mb"><app-error [message]="loadError()" (retry)="load()" /></div>
+    }
+
+    <div class="grid">
+      <!-- BYOM -->
+      <section class="card">
+        <header class="card-header">
+          <h3><app-icon name="cpu" [size]="15" /> Bring your own model</h3>
+          <span class="tag tag-accent">OpenAI-compatible</span>
+        </header>
+        <div class="card-body form">
+          <div class="field">
+            <label for="byom-url">Base URL</label>
+            <input id="byom-url" class="input mono" placeholder="http://localhost:11434/v1" [(ngModel)]="form.byom.baseUrl" (ngModelChange)="touch()" />
+          </div>
+          <div class="field">
+            <label for="byom-model">Model name</label>
+            <input id="byom-model" class="input mono" placeholder="qwen2.5-coder:14b" [(ngModel)]="form.byom.model" (ngModelChange)="touch()" />
+          </div>
+          <div class="field">
+            <label for="byom-key">API key</label>
+            <input
+              id="byom-key"
+              class="input"
+              type="password"
+              autocomplete="new-password"
+              [placeholder]="form.byom.apiKeySet ? '•••• stored' : 'Not set'"
+              [(ngModel)]="secrets.byomKey"
+              (ngModelChange)="touch()"
+            />
+            <span class="hint">Leave empty to keep the stored key. Used by harnesses that support BYOM (e.g. OpenCode).</span>
+          </div>
+          <div class="test">
+            <button class="btn btn-secondary btn-sm" type="button" (click)="testModel()" [disabled]="modelTest().busy">
+              <app-icon [name]="modelTest().busy ? 'spinner' : 'activity'" [size]="14" /> Test connection
+            </button>
+            @if (modelTest().result; as r) {
+              <span class="result" [class.ok]="r.ok" [class.bad]="!r.ok">
+                <app-icon [name]="r.ok ? 'check' : 'x'" [size]="14" [stroke]="2.2" /> {{ r.message }}
+              </span>
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- Jira -->
+      <section class="card">
+        <header class="card-header">
+          <h3><app-icon name="jira" [size]="15" /> Jira</h3>
+          @if (form.jira.tokenSet) {
+            <span class="tag tag-green">token stored</span>
+          }
+        </header>
+        <div class="card-body form">
+          <div class="field">
+            <label for="jira-url">Base URL</label>
+            <input id="jira-url" class="input mono" placeholder="https://your.atlassian.net" [(ngModel)]="form.jira.baseUrl" (ngModelChange)="touch()" />
+          </div>
+          <div class="two">
+            <div class="field">
+              <span class="label">Auth type</span>
+              <div class="segmented">
+                <button type="button" [class.active]="form.jira.authType === 'cloud'" (click)="form.jira.authType = 'cloud'; touch()">Cloud</button>
+                <button type="button" [class.active]="form.jira.authType === 'server'" (click)="form.jira.authType = 'server'; touch()">Server / DC</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="jira-email">Email</label>
+              <input
+                id="jira-email"
+                class="input"
+                type="email"
+                [placeholder]="form.jira.authType === 'cloud' ? 'you@company.com' : 'Not needed for PAT'"
+                [(ngModel)]="form.jira.email"
+                (ngModelChange)="touch()"
+              />
+            </div>
+          </div>
+          <div class="field">
+            <label for="jira-token">{{ form.jira.authType === 'cloud' ? 'API token' : 'Personal access token' }}</label>
+            <input
+              id="jira-token"
+              class="input"
+              type="password"
+              autocomplete="new-password"
+              [placeholder]="form.jira.tokenSet ? '•••• stored' : 'Not set'"
+              [(ngModel)]="secrets.jiraToken"
+              (ngModelChange)="touch()"
+            />
+          </div>
+          <div class="test">
+            <button class="btn btn-secondary btn-sm" type="button" (click)="testJira()" [disabled]="jiraTest().busy">
+              <app-icon [name]="jiraTest().busy ? 'spinner' : 'activity'" [size]="14" /> Test Jira
+            </button>
+            @if (jiraTest().result; as r) {
+              <span class="result" [class.ok]="r.ok" [class.bad]="!r.ok">
+                <app-icon [name]="r.ok ? 'check' : 'x'" [size]="14" [stroke]="2.2" /> {{ r.message }}
+              </span>
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- GitLab -->
+      <section class="card">
+        <header class="card-header">
+          <h3><app-icon name="branch" [size]="15" /> GitLab</h3>
+          @if (form.gitlab.tokenSet) {
+            <span class="tag tag-green">token stored</span>
+          }
+        </header>
+        <div class="card-body form">
+          <div class="field">
+            <label for="gl-url">Base URL</label>
+            <input id="gl-url" class="input mono" placeholder="https://gitlab.example.com" [(ngModel)]="form.gitlab.baseUrl" (ngModelChange)="touch()" />
+          </div>
+          <div class="field">
+            <label for="gl-token">Access token</label>
+            <input
+              id="gl-token"
+              class="input"
+              type="password"
+              autocomplete="new-password"
+              [placeholder]="form.gitlab.tokenSet ? '•••• stored' : 'Not set'"
+              [(ngModel)]="secrets.gitlabToken"
+              (ngModelChange)="touch()"
+            />
+          </div>
+        </div>
+      </section>
+
+      <!-- Harnesses -->
+      <section class="card">
+        <header class="card-header">
+          <h3><app-icon name="terminal" [size]="15" /> Harnesses</h3>
+          <button class="btn btn-ghost btn-sm btn-icon" type="button" title="Re-detect harnesses" (click)="catalog.reloadHarnesses()">
+            <app-icon name="refresh" [size]="14" />
+          </button>
+        </header>
+        <div class="card-body form">
+          <div class="field">
+            <label for="h-default">Default harness</label>
+            <select id="h-default" class="select" [(ngModel)]="form.harness.default" (ngModelChange)="touch()">
+              @for (h of catalog.harnesses(); track h.id) {
+                <option [value]="h.id">{{ h.name }}{{ h.available ? '' : ' (unavailable)' }}{{ h.supportsByom ? ' · BYOM' : '' }}</option>
+              }
+              @if (!catalog.harnesses().length) {
+                <option [value]="form.harness.default">{{ form.harness.default }}</option>
+              }
+            </select>
+          </div>
+          @if (catalog.harnesses().length) {
+            <ul class="hlist">
+              @for (h of catalog.harnesses(); track h.id) {
+                <li>
+                  <span class="avail" [class.on]="h.available"></span>
+                  <span class="hn">{{ h.name }}</span>
+                  @if (h.supportsByom) {
+                    <span class="tag tag-accent">BYOM</span>
+                  }
+                  <span class="hnote">{{ h.note }}</span>
+                </li>
+              }
+            </ul>
+          }
+          <div class="three">
+            <div class="field">
+              <label for="h-oc">OpenCode command</label>
+              <input id="h-oc" class="input mono" placeholder="opencode" [(ngModel)]="form.harness.opencodeCommand" (ngModelChange)="touch()" />
+            </div>
+            <div class="field">
+              <label for="h-cur">Cursor agent command</label>
+              <input id="h-cur" class="input mono" placeholder="cursor-agent" [(ngModel)]="form.harness.cursorCommand" (ngModelChange)="touch()" />
+            </div>
+            <div class="field">
+              <label for="h-cl">Claude Code command</label>
+              <input id="h-cl" class="input mono" placeholder="claude" [(ngModel)]="form.harness.claudeCommand" (ngModelChange)="touch()" />
+            </div>
+          </div>
+          <div class="three">
+            <div class="field">
+              <label for="m-oc">OpenCode model</label>
+              <input id="m-oc" class="input mono" placeholder="opencode/big-pickle" [(ngModel)]="form.harness.opencodeModel" (ngModelChange)="touch()" />
+              <span class="hint">Used when Bring your own model is not set.</span>
+            </div>
+            <div class="field">
+              <label for="m-cur">Cursor model</label>
+              <input id="m-cur" class="input mono" placeholder="Cursor default" [(ngModel)]="form.harness.cursorModel" (ngModelChange)="touch()" />
+            </div>
+            <div class="field">
+              <label for="m-cl">Claude Code model</label>
+              <input id="m-cl" class="input mono" placeholder="sonnet" [(ngModel)]="form.harness.claudeModel" (ngModelChange)="touch()" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Workspace -->
+      <section class="card">
+        <header class="card-header">
+          <h3><app-icon name="folder" [size]="15" /> Workspace</h3>
+        </header>
+        <div class="card-body form">
+          <div class="field">
+            <label for="ws-root">Root path</label>
+            <input id="ws-root" class="input mono" readonly [value]="form.workspace.root || '—'" />
+            <span class="hint">Where the Factory CLI clones repositories and writes run artifacts (configured on the server).</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" [(ngModel)]="form.workspace.keepWorkspace" (ngModelChange)="touch()" />
+            Keep workspace after each run (useful for debugging)
+          </label>
+        </div>
+      </section>
+
+      <!-- MCP preview -->
+      <app-mcp-preview class="wide" />
+    </div>
+  }
+</div>

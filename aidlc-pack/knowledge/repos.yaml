@@ -1,0 +1,23 @@
+# Repository catalog. The SME agent reads this to decide what to clone.
+# Add your GitLab repositories here (https URLs; the GitLab token from Settings
+# is injected through git's environment, never written into URLs).
+# {aidlc_home} is replaced by the Factory CLI with the folder that holds aidlc-pack.
+repos:
+  - name: demo-orders-service
+    url: file:///{aidlc_home}/samples/remotes/demo-orders-service.git
+    defaultBranch: main
+    stack: spring-boot
+    owns: [orders, order status, order lifecycle, /api/orders]
+    notes: Sample Spring Boot 3 service used for the POC demo. Has JaCoCo and actuator.
+
+  # - name: orders-ui
+  #   url: https://gitlab.example.com/shop/orders-ui.git
+  #   defaultBranch: main
+  #   stack: angular
+  #   owns: [order screens, order list, order details page]
+
+  # - name: customer-service
+  #   url: https://gitlab.example.com/shop/customer-service.git
+  #   defaultBranch: main
+  #   stack: spring-boot
+  #   owns: [customers, addresses, /api/customers]

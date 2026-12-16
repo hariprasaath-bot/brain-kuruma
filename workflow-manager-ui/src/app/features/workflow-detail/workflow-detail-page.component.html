@@ -1,0 +1,108 @@
+<div class="page">
+  <nav class="crumbs">
+    <a routerLink="/workflows"><app-icon name="chevron-left" [size]="14" /> Workflows</a>
+    <span class="sep">/</span>
+    <span class="mono">{{ key() }}</span>
+  </nav>
+
+  @if (store.loading() && !wf()) {
+    <app-loading label="Loading workflow…" />
+  } @else if (!wf()) {
+    @if (store.notFound()) {
+      <div class="card">
+        <app-empty icon="search" title="Workflow not found" [text]="'There is no workflow for ' + key() + '.'">
+          <a class="btn btn-primary" routerLink="/workflows">Back to workflows</a>
+        </app-empty>
+      </div>
+    } @else {
+      <app-error [message]="store.error() || 'Could not load the workflow'" (retry)="store.load(true)" />
+    }
+  } @else {
+    @let w = wf()!;
+    <!-- ===== Header ===== -->
+    <section class="card head">
+      <div class="h-main">
+        <div class="h-top">
+          @if (w.jiraUrl) {
+            <a class="key mono" [href]="w.jiraUrl" target="_blank" rel="noopener" title="Open in Jira">
+              <app-icon name="jira" [size]="13" /> {{ w.key }} <app-icon name="external" [size]="12" />
+            </a>
+          } @else {
+            <span class="key mono"><app-icon name="jira" [size]="13" /> {{ w.key }}</span>
+          }
+          <app-status-badge [status]="w.status" />
+          @if (store.anyRunning()) {
+            <span class="pill tone-blue"><app-icon name="spinner" [size]="12" /> Agent running</span>
+          }
+        </div>
+        <h1>{{ w.title }}</h1>
+        <div class="h-meta">
+          <span>Created {{ formatDateTime(w.createdAt) }}</span>
+          <span class="dot">•</span>
+          <span>Updated {{ relativeTime(w.updatedAt) }}</span>
+          <span class="dot">•</span>
+          <span>{{ approvedCount() }} / {{ w.phases.length }} phases approved</span>
+        </div>
+        @if (w.repos.length) {
+          <div class="chips repos">
+            @for (r of w.repos; track r.name) {
+              <span class="chip" [title]="r.url"><app-icon name="repo" [size]="12" />{{ r.name }}</span>
+              @if (r.branch) {
+                <span class="chip mono chip-accent" [title]="r.branch"><app-icon name="branch" [size]="12" />{{ r.branch }}</span>
+              }
+            }
+          </div>
+        }
+      </div>
+      <div class="h-side">
+        <button class="btn btn-secondary btn-sm" type="button" (click)="requirementOpen.set(!requirementOpen())">
+          <app-icon name="ticket" [size]="14" /> {{ requirementOpen() ? 'Hide' : 'Show' }} requirement
+        </button>
+        <button class="btn btn-ghost btn-sm btn-icon" type="button" title="Refresh" (click)="store.refresh()">
+          <app-icon name="refresh" [size]="14" />
+        </button>
+      </div>
+      @if (requirementOpen()) {
+        <div class="req">
+          <pre class="req-text">{{ w.requirement || 'No requirement text.' }}</pre>
+        </div>
+      }
+    </section>
+
+    <!-- ===== Lifecycle ===== -->
+    <section class="card stepper-card">
+      <app-lifecycle-stepper
+        [phases]="store.phases()"
+        [selectedId]="phase()?.id ?? null"
+        [currentId]="w.currentPhase"
+        (phaseSelect)="selectPhase($event)"
+      />
+    </section>
+
+    @if (store.error()) {
+      <div class="callout callout-amber stale">
+        <app-icon name="alert" [size]="16" /> Showing the last known state — {{ store.error() }}
+      </div>
+    }
+
+    <div class="layout">
+      <div class="main">
+        @if (phase(); as p) {
+          @if (p.status === 'awaiting_approval') {
+            <app-approval-bar [phase]="p" />
+          }
+          <app-phase-panel [phase]="p" [workflow]="w" (showConsole)="scrollToConsole()" />
+        }
+        <app-run-console [runId]="store.consoleRunId()" />
+      </div>
+
+      <aside class="side">
+        <app-artifacts-panel />
+        <app-run-history (opened)="scrollToConsole()" />
+        <app-audit-history [history]="w.history" />
+      </aside>
+    </div>
+  }
+</div>
+
+<app-artifact-viewer />

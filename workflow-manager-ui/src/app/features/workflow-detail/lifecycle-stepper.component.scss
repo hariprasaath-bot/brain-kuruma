@@ -1,0 +1,240 @@
+:host {
+  display: block;
+}
+
+.stepper {
+  display: flex;
+  align-items: stretch;
+  overflow-x: auto;
+  padding: 4px 4px 2px;
+}
+
+.segment {
+  display: flex;
+  flex-direction: column;
+  flex-basis: 0;
+  min-width: 0;
+}
+
+.bracket-zone {
+  height: 26px;
+  padding: 10px 14px 0;
+}
+
+.bracket {
+  position: relative;
+  height: 12px;
+  border: 1.5px solid #c7d2fe;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+
+  span {
+    position: absolute;
+    top: -9px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0 8px;
+    background: var(--surface);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+}
+
+.grouped .nodes {
+  background: linear-gradient(to bottom, rgb(238 242 255 / 0.55), transparent 85%);
+  border-radius: 10px;
+}
+
+.nodes {
+  display: flex;
+  flex: 1;
+}
+
+.node {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 104px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: center;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+
+  &:hover {
+    background: var(--surface-2);
+  }
+  &.selected {
+    background: var(--surface);
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--accent-ring);
+  }
+}
+
+.track {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  height: 40px;
+  margin-bottom: 6px;
+}
+
+.line {
+  position: absolute;
+  top: 19px;
+  height: 2px;
+  background: var(--border-strong);
+  border-radius: 2px;
+
+  &.left {
+    left: -7px;
+    right: calc(50% + 22px);
+  }
+  &.right {
+    left: calc(50% + 22px);
+    right: -7px;
+  }
+  &.done {
+    background: var(--green);
+  }
+  &.hidden {
+    visibility: hidden;
+  }
+}
+
+.dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--tone-bg);
+  color: var(--tone-text);
+  border: 2px solid var(--tone-border);
+  transition:
+    transform 0.15s,
+    background 0.2s;
+}
+
+.tone-green .dot {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+.tone-blue .dot {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+.tone-red .dot {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.tone-amber .dot {
+  background: #fef3c7;
+  border-color: var(--amber);
+  color: #b45309;
+}
+.tone-orange .dot {
+  background: #ffedd5;
+  border-color: var(--orange);
+  color: #c2410c;
+}
+.tone-accent .dot {
+  background: var(--surface);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.tone-slate .dot {
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+  color: var(--faint);
+}
+
+.node:hover .dot,
+.node.selected .dot {
+  transform: scale(1.06);
+}
+
+.running .dot::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid var(--blue);
+  animation: pulse 1.6s ease-out infinite;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
+.owner {
+  position: absolute;
+  z-index: 2;
+  top: 24px;
+  left: calc(50% + 10px);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface);
+  line-height: 0;
+}
+
+.title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.status {
+  font-size: 11px;
+  color: var(--tone-text);
+  font-weight: 550;
+}
+
+.tone-slate .status {
+  color: var(--faint);
+}
+
+.current-tag {
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}

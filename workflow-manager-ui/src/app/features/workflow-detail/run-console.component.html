@@ -1,0 +1,179 @@
+<section class="console" id="run-console">
+  <header class="bar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="ttl">
+      <app-icon name="terminal" [size]="15" />
+      <span>Run console</span>
+      @if (runId()) {
+        <span class="rid mono" [title]="runId()">{{ runId() }}</span>
+      }
+    </div>
+    <span class="grow"></span>
+    @if (runId()) {
+      @switch (stream()) {
+        @case ('open') {
+          @if (isRunning()) {
+            <span class="live"><i></i>LIVE</span>
+          } @else {
+            <span class="state">streaming</span>
+          }
+        }
+        @case ('connecting') {
+          <span class="state"><app-icon name="spinner" [size]="12" /> connecting</span>
+        }
+        @case ('reconnecting') {
+          <span class="state warn"><app-icon name="spinner" [size]="12" /> reconnecting</span>
+        }
+        @case ('error') {
+          <span class="state err">stream unavailable</span>
+          <button class="cbtn" type="button" (click)="reconnect()"><app-icon name="refresh" [size]="13" /> Retry</button>
+        }
+        @default {
+          @if (!isRunning() && entries().length) {
+            <span class="state">{{ live() ? 'finished' : 'replay' }}</span>
+          }
+        }
+      }
+      <button class="cbtn" type="button" (click)="toggleScroll()" [class.on]="!autoScroll()" [title]="autoScroll() ? 'Pause auto-scroll' : 'Resume auto-scroll'">
+        <app-icon [name]="autoScroll() ? 'pause' : 'arrow-down'" [size]="13" />
+        {{ autoScroll() ? 'Pause scroll' : 'Follow' }}
+      </button>
+      @if (isRunning()) {
+        <button class="cbtn danger" type="button" (click)="cancel()" [disabled]="cancelling()">
+          <app-icon [name]="cancelling() ? 'spinner' : 'stop'" [size]="13" /> Cancel
+        </button>
+      }
+    }
+  </header>
+
+  @if (runId()) {
+    <div class="metrics">
+      <div class="mt">
+        <span class="k">Status</span>
+        <span class="v">
+          @if (status()) {
+            <app-status-badge [status]="status()" [small]="true" />
+          } @else {
+            <span class="dim">—</span>
+          }
+        </span>
+      </div>
+      <div class="mt">
+        <span class="k">Elapsed</span><span class="v mono" [class.ticking]="isRunning()">{{ elapsed() }}</span>
+      </div>
+      <div class="mt"><span class="k">Turns</span><span class="v mono">{{ metrics().turns }}</span></div>
+      <div class="mt"><span class="k">Tool calls</span><span class="v mono">{{ metrics().toolCalls }}</span></div>
+      <div class="mt">
+        <span class="k">Tokens in / out</span>
+        <span class="v mono">{{ compact(metrics().inputTokens) }} / {{ compact(metrics().outputTokens) }}</span>
+      </div>
+      <div class="mt">
+        <span class="k">Failures</span>
+        <span class="v mono" [class.bad]="metrics().failures > 0">{{ metrics().failures }}</span>
+      </div>
+      @if (metrics().cost > 0) {
+        <div class="mt"><span class="k">Cost</span><span class="v mono">${{ metrics().cost.toFixed(4) }}</span></div>
+      }
+      <div class="mt"><span class="k">Harness</span><span class="v">{{ harnessName() }}</span></div>
+      <div class="mt wide"><span class="k">Model</span><span class="v mono" [title]="run()?.model ?? ''">{{ run()?.model || '—' }}</span></div>
+    </div>
+
+    @if (run()?.prompt) {
+      <div class="prompt">
+        <span class="pfx">❯</span>
+        <span class="ptxt">{{ run()?.prompt }}</span>
+        @if (agentName()) {
+          <span class="pagent">{{ agentName() }}</span>
+        }
+      </div>
+    }
+  }
+
+  <div class="scroller scroll-thin" #scroller>
+    @if (!runId()) {
+      <div class="empty">
+        <app-icon name="terminal" [size]="26" />
+        <div>No run selected</div>
+        <span>Trigger an agent for this phase, or pick a run from the history to replay it.</span>
+      </div>
+    } @else {
+      @if (runError()) {
+        <div class="line log error"><span class="lv">ERR</span>{{ runError() }}</div>
+      }
+      @if (!entries().length && stream() !== 'error') {
+        <div class="line dim"><app-icon name="spinner" [size]="12" /> Waiting for events…</div>
+      }
+      @for (e of entries(); track e.id) {
+        @switch (e.kind) {
+          @case ('banner') {
+            <div class="banner b-{{ e.tone }}">
+              <app-icon
+                [name]="e.tone === 'start' ? 'play' : e.tone === 'succeeded' ? 'check' : e.tone === 'cancelled' ? 'stop' : 'x'"
+                [size]="14"
+                [stroke]="2.2"
+              />
+              <span>{{ e.text }}</span>
+              <span class="ts">{{ formatTime(e.ts) }}</span>
+            </div>
+          }
+          @case ('step') {
+            <div class="line step" [class.active]="e.id === lastStepId() && isRunning()">
+              <span class="sico">
+                @if (e.id === lastStepId() && isRunning()) {
+                  <app-icon name="spinner" [size]="13" />
+                } @else {
+                  <app-icon name="check" [size]="13" [stroke]="2.4" />
+                }
+              </span>
+              <span class="stxt">{{ e.text }}</span>
+              <span class="ts">{{ formatTime(e.ts) }}</span>
+            </div>
+          }
+          @case ('text') {
+            <div class="prose"><div class="prose-md" [innerHTML]="prose(e.text)"></div>@if (isRunning() && $last) {<span class="caret"></span>}</div>
+          }
+          @case ('tool') {
+            <div class="line tool t-{{ e.status }}">
+              <span class="tico">
+                @if (e.status === 'started') {
+                  <app-icon name="spinner" [size]="12" />
+                } @else if (e.status === 'failed') {
+                  <app-icon name="x" [size]="12" [stroke]="2.4" />
+                } @else {
+                  <app-icon name="check" [size]="12" [stroke]="2.4" />
+                }
+              </span>
+              <span class="tname">{{ e.tool }}</span>
+              <span class="tdetail" [title]="e.detail">{{ e.detail }}</span>
+            </div>
+          }
+          @case ('log') {
+            <div class="line log {{ e.level }}">
+              <span class="lv">{{ e.level === 'error' ? 'ERR' : e.level === 'warn' ? 'WRN' : 'INF' }}</span>
+              <span class="ltxt">{{ e.text }}</span>
+            </div>
+          }
+          @case ('artifact') {
+            <div class="line art">
+              <span class="aico"><app-icon name="file" [size]="12" /></span>
+              <span class="dim">artifact</span>
+              <button type="button" class="achip" (click)="store.openArtifact(e.path)" [title]="e.path">
+                {{ fileName(e.path) }} <span class="apath">{{ e.path }}</span>
+              </button>
+            </div>
+          }
+          @default {
+            <div class="line raw">{{ e.text }}</div>
+          }
+        }
+      }
+      @if (cancelError()) {
+        <div class="line log error"><span class="lv">ERR</span>{{ cancelError() }}</div>
+      }
+    }
+  </div>
+
+  @if (!autoScroll() && runId()) {
+    <button type="button" class="jump" (click)="toggleScroll()"><app-icon name="arrow-down" [size]="13" /> Follow output</button>
+  }
+</section>

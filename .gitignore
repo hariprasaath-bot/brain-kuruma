@@ -1,0 +1,14 @@
+# runtime state (workflows, runs, settings with secrets)
+data/
+work/
+deployments/
+samples/remotes/
+# builds
+target/
+node_modules/
+dist/
+.angular/
+*.log
+
+# personal design notes, kept out of the repo
+Aidlc sof.pdf
