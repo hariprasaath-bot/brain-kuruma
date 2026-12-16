@@ -189,6 +189,8 @@ export class ApprovalBarComponent {
       error: (err) => {
         this.busy.set(null);
         this.error.set(apiErrorMessage(err, 'The decision could not be saved'));
+        // The page may be out of date (decided elsewhere): reload so it shows the real state.
+        this.store.refresh();
       },
     });
   }

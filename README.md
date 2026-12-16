@@ -86,7 +86,7 @@ The pack stays neutral, and the Factory CLI compiles it into each harness's own 
 |---|---|---|---|
 | OpenCode | `opencode.json` (BYOM provider, MCP, bash permissions), `.opencode/agent/<id>.md`, `.aidlc/rules/*.md` | `opencode run --format json --agent <id>` | **Bring your own model**: provider `byom` via `@ai-sdk/openai-compatible`, key from the `BYOM_API_KEY` env var |
 | Cursor agent CLI | `.cursor/rules/*.mdc`, `AGENTS.md`, `.cursor/mcp.json`, `.cursor/cli.json` | `cursor-agent -p --output-format stream-json --force` | Your Cursor account |
-| Claude Code | `CLAUDE.md`, `.claude/skills/`, `.mcp.json`, `.claude/settings.json` | `claude -p --output-format stream-json` | Your Claude account |
+| Claude Code | `CLAUDE.md`, `.claude/skills/`, `.mcp.json` (permissions go in `--allowedTools`) | `claude -p --output-format stream-json` | Your Claude account |
 
 Every harness gets the same `.aidlc/task.md`. It holds the role, the persona's prompt, gate feedback, inputs, outputs and skills. Each harness's output is normalised into one event stream: step, text, tool, usage, artifact, log and run.finished, with turns, tool calls, tokens, cost and failures.
 
@@ -114,3 +114,28 @@ Agents get the Jira MCP server (`aidlc-pack/mcp/jira.json`, `uvx mcp-atlassian`)
 ## GitLab
 
 Add your repositories to `aidlc-pack/knowledge/repos.yaml` (https URLs) and set **Settings → GitLab** (base URL and token). git authenticates through `GIT_CONFIG_*` environment variables (an `http.<base>.extraheader`), so tokens are never written into remotes.
+
+## Use it on your own projects
+
+The factory knows nothing about the demo service except what is in `aidlc-pack/`. To point it at real projects:
+
+1. **Clone and start.** Run `.\start.ps1`. Settings, workflows and runs stay on that machine in `data/` (git-ignored), so no keys reach the repo.
+2. **Connect Jira and GitLab.**
+   - Settings → Jira, then **Test**. Once Jira is set, New workflow loads the story from Jira instead of demo mode.
+   - Settings → GitLab: base URL and a token with `read_repository` and `write_repository`.
+3. **Choose the model.**
+   - OpenCode: Settings → Bring your own model, using your company's OpenAI-compatible gateway (LiteLLM, Azure OpenAI and similar).
+   - Claude Code or Cursor: sign in to that CLI on the machine.
+4. **Describe your repos** in `aidlc-pack/knowledge/repos.yaml`. The SME agent picks repos by their `owns` keywords, so list the domains, screens and API paths each repo owns. Delete the `demo-orders-service` entry when you no longer need the demo.
+5. **Bring your rules and skills.**
+   - A rule is a markdown file in `aidlc-pack/rules/` with frontmatter `id`, `title` and `applies`. `applies` is `always`, `globs` (with a `globs:` list) or `on-request`. That is the same idea as Cursor's `.mdc`, so existing Cursor rules move over by copying the body and setting `applies`.
+   - A skill is `aidlc-pack/skills/<id>/SKILL.md` with `name` and `description`.
+   - List them in each agent's `rules:` and `skills:`.
+6. **Adjust the agents** in `aidlc-pack/agents/*.md`:
+   - the prompt;
+   - `capabilities.bash`, the commands the agent may run (add `gradle`, `./gradlew` or `yarn` if you use them);
+   - `capabilities.write`;
+   - `model: strong | fast`, mapped in `models.yaml`.
+7. **Keep your knowledge** (architecture principles, coding standards, glossary) in `aidlc-pack/knowledge/`. Each file's frontmatter `personas:` list decides which personas' agents get it.
+
+Changes made on the Library page are saved to `aidlc-pack/` and reloaded at once. Commit them like code.

@@ -131,7 +131,7 @@ Past events are replayed first, then live ones. The stream completes after `run.
   "gitlab": { "baseUrl": "https://gitlab.example.com", "tokenSet": false },
   "harness": { "default": "opencode", "opencodeCommand": "opencode", "cursorCommand": "cursor-agent", "claudeCommand": "claude",
                "opencodeModel": "opencode/big-pickle", "cursorModel": "", "claudeModel": "" },
-  "workspace": { "root": "D:/.../work", "keepWorkspace": false } }
+  "workspace": { "root": "<aidlc home>/work", "keepWorkspace": false } }
 ```
 `PUT /api/settings` – same shape; secrets go in write-only fields `byom.apiKey`, `jira.token`, `gitlab.token` (empty or missing = keep the stored value). Returns the GET shape.
 `POST /api/settings/test-model` → `{ "ok": true, "message": "3 models listed" }`

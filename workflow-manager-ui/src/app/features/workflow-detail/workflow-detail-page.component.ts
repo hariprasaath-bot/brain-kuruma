@@ -16,6 +16,8 @@ import { RunHistoryComponent } from './run-history.component';
 import { WorkflowDetailStore } from './workflow-detail.store';
 
 const POLL_MS = 5000;
+/** Slower refresh when nothing runs, so approvals made elsewhere (another person or tab) still show up. */
+const IDLE_POLL_MS = 10000;
 
 @Component({
   selector: 'app-workflow-detail-page',
@@ -72,10 +74,13 @@ export class WorkflowDetailPageComponent {
       untracked(() => (this.store.workflow() ? this.store.refresh() : this.store.load(true)));
     });
 
-    // Poll every 5s while any phase is running (in addition to SSE).
+    // Poll every 5s while any phase is running (in addition to SSE), every 10s otherwise.
+    // Skipped while the tab is hidden.
     effect((onCleanup) => {
-      if (!this.store.anyRunning()) return;
-      const t = setInterval(() => this.store.refresh(), POLL_MS);
+      const every = this.store.anyRunning() ? POLL_MS : IDLE_POLL_MS;
+      const t = setInterval(() => {
+        if (document.visibilityState === 'visible') this.store.refresh();
+      }, every);
       onCleanup(() => clearInterval(t));
     });
 

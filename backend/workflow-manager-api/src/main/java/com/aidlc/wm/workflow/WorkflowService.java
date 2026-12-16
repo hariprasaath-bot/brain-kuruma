@@ -197,12 +197,22 @@ public class WorkflowService {
         touch(wf);
     }
 
+    /** Why a decision cannot be taken now, in words for the person who clicked. */
+    private static String notAwaiting(PhaseState ps) {
+        return switch (ps.status) {
+            case PhaseState.APPROVED -> ps.title + " was already approved"
+                    + (ps.approvedBy != null ? " by " + ps.approvedBy : "") + ". This page was out of date and is now refreshed.";
+            case PhaseState.RUNNING -> ps.title + " has an agent running. Decide once the run has finished.";
+            default -> ps.title + " has no finished run waiting for a decision (it is " + ps.status.replace('_', ' ') + ").";
+        };
+    }
+
     public synchronized Workflow approve(String key, String phaseId, String persona, String comment) {
         Workflow wf = get(key);
         PhaseState ps = phase(wf, phaseId);
         checkApprover(ps, persona);
         if (!PhaseState.AWAITING_APPROVAL.equals(ps.status)) {
-            throw ApiException.conflict(ps.title + " is " + ps.status + "; only a finished run can be approved");
+            throw ApiException.conflict(notAwaiting(ps));
         }
         ps.status = PhaseState.APPROVED;
         ps.approvedBy = persona;
@@ -246,7 +256,7 @@ public class WorkflowService {
         PhaseState ps = phase(wf, phaseId);
         checkApprover(ps, persona);
         if (!PhaseState.AWAITING_APPROVAL.equals(ps.status)) {
-            throw ApiException.conflict(ps.title + " is " + ps.status + "; changes can be requested on a finished run");
+            throw ApiException.conflict(notAwaiting(ps));
         }
         ps.status = PhaseState.CHANGES_REQUESTED;
         ps.feedback.add(feedback(persona, "changes", comment));
