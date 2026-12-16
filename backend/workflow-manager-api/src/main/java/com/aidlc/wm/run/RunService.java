@@ -101,6 +101,12 @@ public class RunService {
         if (!Boolean.TRUE.equals(h.get("available"))) {
             throw ApiException.badRequest(String.valueOf(h.get("note")));
         }
+        if ("opencode".equals(harnessId)) {
+            String problem = openCodeModelProblem(settings.get());
+            if (problem != null) {
+                throw ApiException.badRequest(problem);
+            }
+        }
         String runId = LocalDateTime.now().format(ID) + "-" + Integer.toHexString(ThreadLocalRandom.current().nextInt(0x1000, 0xffff));
         Workflow.PhaseState ps = workflows.startRun(key, phaseId, agentId, persona, runId);
         Workflow wf = workflows.get(key);
@@ -169,6 +175,33 @@ public class RunService {
             finish(run, Run.FAILED, -1, "Could not start the Factory CLI: " + e.getMessage(), runDir, channel, null);
         }
         return run;
+    }
+
+    /**
+     * OpenCode needs an explicit model. Without one it falls back to whatever it last used or a
+     * hosted default, which fails with "no API key" on a fresh machine, or quietly sends the code to a
+     * model nobody chose.
+     */
+    static String openCodeModelProblem(Settings s) {
+        boolean byomUrl = s.byom.baseUrl != null && !s.byom.baseUrl.isBlank();
+        boolean byomModel = s.byom.model != null && !s.byom.model.isBlank();
+        if (byomUrl != byomModel) {
+            return "Bring your own model is half filled in: set both the base URL and the model name in Settings, or clear both.";
+        }
+        if (byomUrl) {
+            boolean local = s.byom.baseUrl.matches("(?i)https?://(localhost|127\\.0\\.0\\.1|\\[::1\\])([:/].*)?");
+            if ((s.byom.apiKey == null || s.byom.apiKey.isBlank()) && !local) {
+                return "Bring your own model has no API key. Add your gateway's key in Settings → Bring your own model "
+                        + "(it is stored only on this machine). Only a local endpoint such as Ollama on localhost may run without one.";
+            }
+            return null;
+        }
+        if (s.harness.opencodeModel == null || s.harness.opencodeModel.isBlank()) {
+            return "OpenCode has no model to use. Set Settings → Bring your own model (your company's OpenAI-compatible "
+                    + "gateway: base URL, model and API key), or Settings → Harnesses → OpenCode model "
+                    + "(a model OpenCode is signed in to; run `opencode models` to list them).";
+        }
+        return null;
     }
 
     private static String orDefault(String value, String fallback) {

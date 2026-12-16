@@ -25,9 +25,9 @@ public class HarnessService {
         boolean byom = !settings.get().byom.baseUrl.isBlank() && !settings.get().byom.model.isBlank();
         List<Map<String, Object>> result = new ArrayList<>();
         result.add(entry("opencode", "OpenCode", h.opencodeCommand, true,
-                byom ? "Uses your model: " + settings.get().byom.model
-                        : !h.opencodeModel.isBlank() ? "Uses " + h.opencodeModel + " (set Bring your own model to use yours)"
-                        : "Set Bring your own model in Settings, or opencode uses its own default model",
+                RunService.openCodeModelProblem(settings.get()) != null ? RunService.openCodeModelProblem(settings.get())
+                        : byom ? "Uses your model: " + settings.get().byom.model
+                        : "Uses " + h.opencodeModel + " (set Bring your own model to use your company's gateway)",
                 "npm i -g opencode-ai"));
         result.add(entry("cursor", "Cursor agent CLI", h.cursorCommand, false,
                 "Uses your Cursor account and models (no BYOM)", "Install the Cursor CLI (cursor-agent) and sign in"));

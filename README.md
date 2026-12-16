@@ -104,7 +104,11 @@ Every harness gets the same `.aidlc/task.md`. It holds the role, the persona's p
 
 Install OpenCode with `npm i -g opencode-ai`. Then set **Settings → Bring your own model**: an OpenAI-compatible base URL (e.g. `http://localhost:11434/v1` for Ollama, or a LiteLLM gateway), the model name and an API key.
 
-Without BYOM, set **Settings → Harnesses → OpenCode model** to one of OpenCode's own models, e.g. `opencode/big-pickle` (free, no account needed; run `opencode models` to see the list). **Claude Code model** (`sonnet`, `opus`) and **Cursor model** work the same way; leave them empty for the harness default.
+OpenCode needs an explicit model; the factory refuses to start an OpenCode run without one. Choose either:
+- **Settings → Bring your own model**, for office code: your company's OpenAI-compatible gateway, with its base URL, model name and **API key**. A gateway without a key is rejected; only a local endpoint (`localhost`, for example Ollama) may run without one.
+- **Settings → Harnesses → OpenCode model**: a model OpenCode itself is signed in to (`opencode auth login`; `opencode models` lists them). An example is `opencode/big-pickle`, a free hosted model for demos. Don't use it for company code.
+
+If OpenCode says it has no API key, one of those two is missing. Settings live in `data/settings.json` on each machine and aren't in git, so a new laptop starts with neither. **Claude Code model** (`sonnet`, `opus`) and **Cursor model** work the same way; leave them empty for the harness default.
 
 Headless rules the Factory CLI applies:
 - Every OpenCode permission is allow or deny, never ask. In `opencode run`, "ask" is auto-rejected and ends the session.
