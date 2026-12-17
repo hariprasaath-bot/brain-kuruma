@@ -13,8 +13,8 @@ description: Choose which repositories from the knowledge-base catalog a story t
 
 ```json
 { "repos": [
-  { "name": "demo-orders-service", "url": "<url>", "defaultBranch": "main",
-    "reason": "Owns the orders domain and the /orders API" }
+  { "name": "<repo name from repos.yaml>", "url": "<url>", "defaultBranch": "main",
+    "reason": "<why: which owns keywords, screens or API paths match the story>" }
 ] }
 ```
 

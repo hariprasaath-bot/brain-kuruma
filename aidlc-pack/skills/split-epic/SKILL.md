@@ -27,11 +27,10 @@ Write `aidlc-docs/{key}/architecture/stories.json`:
       "title": "Add the CANCELLED order status and the cancel rule",
       "description": "Short paragraph: what changes and why, with a pointer to the architecture.md section.",
       "acceptanceCriteria": [
-        "OrderStatus has CANCELLED",
-        "OrderService.cancel moves NEW and PAID orders to CANCELLED",
-        "Cancelling a SHIPPED order throws IllegalStateException"
+        "<testable criterion 1>",
+        "<testable criterion 2>"
       ],
-      "repos": ["demo-orders-service"]
+      "repos": ["<repo name from repos.yaml>"]
     }
   ]
 }
