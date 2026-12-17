@@ -1,7 +1,7 @@
 ---
 id: architecture-principles
 title: Architecture principles
-personas: [architect, developer, team-lead]
+personas: [architect, developer]
 ---
 
 # Architecture principles

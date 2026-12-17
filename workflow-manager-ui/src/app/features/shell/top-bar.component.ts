@@ -20,6 +20,7 @@ import { PersonaPickerComponent } from './persona-picker.component';
 
       <nav>
         <a routerLink="/workflows" routerLinkActive="active"><app-icon name="workflow" />Workflows</a>
+        <a routerLink="/team" routerLinkActive="active"><app-icon name="users" />Team</a>
         <a routerLink="/library" routerLinkActive="active"><app-icon name="library" />Library</a>
         <a routerLink="/settings" routerLinkActive="active"><app-icon name="settings" />Settings</a>
       </nav>

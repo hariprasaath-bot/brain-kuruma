@@ -13,7 +13,8 @@ import { statusMeta } from '../core/status';
           class="seg tone-{{ meta(p.status).tone }}"
           [class.current]="p.id === current()"
           [class.running]="p.status === 'running'"
-          [attr.title]="p.title + ' — ' + meta(p.status).label"
+          [class.placeholder]="p.placeholder"
+          [attr.title]="p.title + ' — ' + (p.placeholder ? 'coming later' : meta(p.status).label)"
         ></span>
       }
     </div>
@@ -37,6 +38,10 @@ import { statusMeta } from '../core/status';
     .seg.tone-green { background: var(--green); }
     .seg.tone-orange { background: var(--orange); }
     .seg.tone-red { background: var(--red); }
+    .seg.placeholder {
+      background: transparent;
+      border: 1.5px dashed #cbd5e1;
+    }
     .seg.current {
       outline: 2px solid var(--ink);
       outline-offset: 1px;

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Order · Back office</title>
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/components.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <span class="brand">Orders back office</span>
+      <nav>
+        <a href="index.html" class="active">Orders</a>
+        <a href="#">Customers</a>
+        <a href="#">Reports</a>
+      </nav>
+    </header>
+
+    <main class="page">
+      <div class="breadcrumb"><a href="index.html">Orders</a> / <span id="crumb-id"></span></div>
+      <div class="page-header">
+        <div>
+          <h1 id="title">Order</h1>
+          <p class="subtitle">Order details and payment.</p>
+        </div>
+        <div class="actions">
+          <button id="pay" class="btn btn-primary" type="button">Pay order</button>
+        </div>
+      </div>
+
+      <div id="error" class="alert alert-error" hidden></div>
+      <div id="success" class="alert alert-success" hidden></div>
+
+      <section class="card">
+        <div class="card-header"><h2>Summary</h2></div>
+        <div class="card-body">
+          <dl class="facts">
+            <div><dt>Customer</dt><dd id="customer">–</dd></div>
+            <div><dt>Status</dt><dd id="status">–</dd></div>
+            <div><dt>Created</dt><dd id="created">–</dd></div>
+            <div><dt>Total</dt><dd id="total">–</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header"><h2>Items</h2></div>
+        <table class="table">
+          <thead>
+            <tr><th>SKU</th><th class="num">Quantity</th><th class="num">Unit price</th><th class="num">Line total</th></tr>
+          </thead>
+          <tbody id="items"></tbody>
+        </table>
+      </section>
+    </main>
+
+    <script src="js/config.js"></script>
+    <script src="js/format.js"></script>
+    <script src="js/order.js"></script>
+  </body>
+</html>

@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { StoryRef, Workflow } from '../../core/models';
+import { AssigneeChipComponent } from '../../shared/assignee-chip.component';
 import { IconComponent } from '../../shared/icon.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 
 /** An epic's stories in build order: where each one is, and which one is being worked on. */
 @Component({
   selector: 'app-epic-stories',
-  imports: [RouterLink, IconComponent, StatusBadgeComponent],
+  imports: [RouterLink, AssigneeChipComponent, IconComponent, StatusBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="card stories">
@@ -63,6 +64,7 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
                   }
                 </span>
               </a>
+              <app-assignee-chip class="who" [assignee]="s.assignee" />
               <app-status-badge [status]="s.status" [small]="true" />
               <a class="btn btn-ghost btn-sm" [routerLink]="['/workflows', s.key]">
                 Open <app-icon name="arrow-right" [size]="13" />
@@ -74,6 +76,10 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
     </section>
   `,
   styles: `
+    .who {
+      width: 160px;
+      flex: none;
+    }
     .stories {
       padding: 18px 20px;
     }

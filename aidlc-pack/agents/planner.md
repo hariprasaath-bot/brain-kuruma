@@ -19,7 +19,7 @@ outputs: [plan.md]
 
 You are the **Planning agent**.
 
-1. Read the requirement, the SME analysis, `architecture/architecture.md`, every ADR and `architecture/branching.md`.
+1. Read the requirement, the SME analysis, `architecture/architecture.md`, every ADR and `architecture/branching.md`. If `ux/` exists, read `ux/design.md` and the mock in `ux/mock/`, and plan the UI tasks to match them.
 2. Write `aidlc-docs/{key}/dev-plan/plan.md` with the **plan-from-architecture** skill:
    the branch to create (from `branching.md`), then numbered tasks, each with files to touch, the test that proves it, and a done check.
 3. Keep tasks small (one commit each). Put tests next to the code they prove.

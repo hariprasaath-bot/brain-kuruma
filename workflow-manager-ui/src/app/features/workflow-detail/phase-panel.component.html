@@ -6,7 +6,11 @@
       </div>
       <h2>{{ phase().title }}</h2>
     </div>
-    <app-status-badge [status]="phase().status" />
+    @if (phase().placeholder) {
+      <span class="pill tone-slate"><app-icon name="clock" [size]="12" /> Coming later</span>
+    } @else {
+      <app-status-badge [status]="phase().status" />
+    }
   </header>
 
   <div class="body">
@@ -79,6 +83,71 @@
               <app-markdown-viewer [content]="workflow().requirement || '_No requirement text_'" />
             </div>
           }
+        </div>
+      } @else if (isPlaceholder()) {
+        <div class="prod">
+          <div class="prod-head">
+            <span class="prod-ico"><app-icon name="rocket" [size]="22" /></span>
+            <div>
+              <h3>Production deployment</h3>
+              <p class="muted">
+                Releasing to production is not automated yet. This screen shows what a release of {{ workflow().key }} will contain;
+                the deploy itself comes in a later version of the factory.
+              </p>
+            </div>
+          </div>
+
+          <div class="prod-grid">
+            <div class="prod-item">
+              <span class="eyebrow">Readiness</span>
+              @if (storyReady()) {
+                <span class="ok"><app-icon name="check" [size]="14" [stroke]="2.4" /> Every gate passed</span>
+              } @else {
+                <span class="muted">Waiting for QA to mark the story ready to deploy</span>
+              }
+            </div>
+            <div class="prod-item">
+              <span class="eyebrow">Release branch</span>
+              @if (workflow().repos.length) {
+                @for (r of workflow().repos; track r.name) {
+                  <span class="mono small">{{ r.name }} · {{ r.branch || r.defaultBranch || 'main' }}</span>
+                }
+              } @else {
+                <span class="muted">Not chosen yet</span>
+              }
+            </div>
+            <div class="prod-item">
+              <span class="eyebrow">UAT</span>
+              <span class="small">{{ summaryOf('uat-deploy') ?? 'Not deployed to UAT yet' }}</span>
+            </div>
+            <div class="prod-item">
+              <span class="eyebrow">QA verdict</span>
+              <span class="small">{{ summaryOf('qa-verify') ?? 'Not verified yet' }}</span>
+            </div>
+          </div>
+
+          <div class="prod-plan">
+            <span class="eyebrow">Planned release steps</span>
+            <ol>
+              <li>Change approval: release ticket and sign-off.</li>
+              <li>
+                Merge the branch into the main branch and tag the release.
+                @if (workflow().parentKey) {
+                  Stories of epic {{ workflow().parentKey }} build on each other, so merge them in order.
+                }
+              </li>
+              <li>Deploy the tagged build to production.</li>
+              <li>Smoke test and watch the health checks.</li>
+              <li>Roll back automatically if the health checks fail.</li>
+            </ol>
+          </div>
+
+          <div class="prod-foot">
+            <button class="btn btn-primary" type="button" disabled title="Not available yet">
+              <app-icon name="rocket" [size]="15" /> Deploy to production
+            </button>
+            <span class="muted small">Not available yet. Production deploys are done outside the factory for now.</span>
+          </div>
         </div>
       } @else if (isStories()) {
         @if (phase().status === 'locked') {

@@ -238,3 +238,14 @@
   text-transform: uppercase;
   color: var(--accent);
 }
+
+.node.placeholder .dot {
+  background: #fff;
+  color: var(--faint);
+  border-style: dashed;
+  border-color: #cbd5e1;
+}
+.node.placeholder .title,
+.node.placeholder .status {
+  color: var(--faint);
+}

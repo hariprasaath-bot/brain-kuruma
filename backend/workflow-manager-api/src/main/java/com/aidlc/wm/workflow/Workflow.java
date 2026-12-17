@@ -42,6 +42,8 @@ public class Workflow {
     public String createdAt;
     public String updatedAt;
     public String createdBy;
+    /** The developer who delivers this story, picked from the Team when the design is approved. */
+    public Assignee assignee;
     public List<Repo> repos = new ArrayList<>();
     public List<PhaseState> phases = new ArrayList<>();
     public List<HistoryEntry> history = new ArrayList<>();
@@ -67,6 +69,15 @@ public class Workflow {
         public String phaseStatus;
         public String branch;
         public String summary;
+        public Assignee assignee;
+    }
+
+    public static class Assignee {
+        public String name;
+        public String email;
+        public String assignedAt;
+        /** "auto" when the factory picked them, else the persona that reassigned. */
+        public String assignedBy;
     }
 
     public static class Repo {
@@ -91,6 +102,8 @@ public class Workflow {
         public String persona;
         public String approver;
         public List<String> agents = new ArrayList<>();
+        /** Shown in the lifecycle but cannot run yet (e.g. production deploy). */
+        public boolean placeholder;
         public String status = LOCKED;
         public String startedAt;
         public String completedAt;

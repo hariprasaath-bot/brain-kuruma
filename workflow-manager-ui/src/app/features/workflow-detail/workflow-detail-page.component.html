@@ -63,8 +63,35 @@
           <span class="dot">•</span>
           <span>Updated {{ relativeTime(w.updatedAt) }}</span>
           <span class="dot">•</span>
-          <span>{{ approvedCount() }} / {{ w.phases.length }} phases approved</span>
+          <span>{{ approvedCount() }} / {{ realPhaseCount() }} phases approved</span>
         </div>
+        @if (w.type !== 'epic') {
+          <div class="assignee">
+            <span class="lbl">Developer</span>
+            <app-assignee-chip [assignee]="w.assignee" />
+            @if (team().length) {
+              <select
+                class="select select-sm"
+                [disabled]="assigning()"
+                (change)="reassign($any($event.target).value)"
+                title="Reassign this story"
+              >
+                <option value="" [selected]="!w.assignee">Unassigned</option>
+                @for (m of team(); track m.email) {
+                  <option [value]="m.email" [selected]="m.email === w.assignee?.email">{{ m.name }}{{ m.role !== 'developer' ? ' (' + m.role + ')' : '' }}</option>
+                }
+              </select>
+            } @else {
+              <a routerLink="/team" class="muted small">Add your team to assign stories</a>
+            }
+            @if (!w.assignee && !assignError()) {
+              <span class="muted small">Assigned automatically when the design is approved.</span>
+            }
+            @if (assignError(); as e) {
+              <span class="err small">{{ e }}</span>
+            }
+          </div>
+        }
         @if (w.repos.length) {
           <div class="chips repos">
             @for (r of w.repos; track r.name) {
@@ -130,7 +157,9 @@
           }
           <app-phase-panel [phase]="p" [workflow]="w" (showConsole)="scrollToConsole()" />
         }
-        <app-run-console [runId]="store.consoleRunId()" />
+        @if (!phase()?.placeholder) {
+          <app-run-console [runId]="store.consoleRunId()" />
+        }
       </div>
 
       <aside class="side">

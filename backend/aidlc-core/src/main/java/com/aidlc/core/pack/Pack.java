@@ -80,7 +80,7 @@ public final class Pack {
             for (JsonNode node : lifecycle.path("phases")) {
                 phases.add(new Phase(text(node, "id"), text(node, "title"), text(node, "group"), text(node, "persona"),
                         text(node, "approver"), strings(node.path("agents")), strings(node.path("outputs")),
-                        text(node, "description")));
+                        text(node, "description"), text(node, "when"), node.path("placeholder").asBoolean(false)));
             }
             EpicFlow epic = EpicFlow.defaults();
             JsonNode epicNode = lifecycle.path("epic");
@@ -170,7 +170,7 @@ public final class Pack {
                             strings(meta.path("personas")), relative(packDir, file)));
                 } else if (fileName.equals("repos.yaml")) {
                     result.add(new KnowledgeDoc("repos", "Repository catalog",
-                            List.of("team-lead", "architect", "developer", "devops", "qa"), relative(packDir, file)));
+                            List.of("architect", "developer", "devops", "qa"), relative(packDir, file)));
                 } else {
                     result.add(new KnowledgeDoc(stripExtension(fileName), fileName, List.of(), relative(packDir, file)));
                 }

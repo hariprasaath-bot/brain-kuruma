@@ -13,6 +13,7 @@ Write `aidlc-docs/{key}/sme/sme-analysis.md` with exactly these sections:
 4. **SME level steps** – numbered steps a developer would follow, in business order (e.g. 1. add CANCELLED status, 2. allow cancel only when status is NEW or PAID, 3. expose `POST /orders/{id}/cancel`, 4. show a Cancel button…). Each step names its acceptance check.
 5. **Edge cases and rules** – validation, state transitions, permissions, concurrency.
 6. **Test ideas** – unit, API and UI checks that prove the steps.
-7. **Assumptions** and **Open questions**.
+7. **UI impact** – which screens change and how (or "None: back-end only"). This drives `uiChange` in `state-update.json`.
+8. **Assumptions** and **Open questions**.
 
 Keep it under ~150 lines. Prefer tables and lists to prose.

@@ -3,13 +3,12 @@ import { ApiService } from './api.service';
 import { Persona } from './models';
 
 const STORAGE_KEY = 'aidlc.persona';
-const DEFAULT_PERSONA = 'team-lead';
+const DEFAULT_PERSONA = 'architect';
 
 /** Fallback so the shell still renders a sensible persona list when the API is down. */
 const FALLBACK_PERSONAS: Persona[] = [
   { id: 'product-owner', name: 'Product Owner', description: 'Owns the requirement in Jira', color: '#7c3aed', agents: [], approves: [] },
-  { id: 'team-lead', name: 'Team Lead', description: 'Owns the workflow, runs the SME agent', color: '#2563eb', agents: [], approves: [] },
-  { id: 'architect', name: 'Architect', description: 'Designs the solution', color: '#0891b2', agents: [], approves: [] },
+  { id: 'architect', name: 'Architect', description: 'Starts the workflow, runs the SME analysis and designs the solution', color: '#0891b2', agents: [], approves: [] },
   { id: 'developer', name: 'Developer', description: 'Plans, builds and reviews the change', color: '#059669', agents: [], approves: [] },
   { id: 'devops', name: 'DevOps', description: 'Deploys to UAT', color: '#d97706', agents: [], approves: [] },
   { id: 'qa', name: 'QA', description: 'Verifies the change in UAT', color: '#db2777', agents: [], approves: [] },
@@ -65,7 +64,9 @@ export class PersonaService {
 
 function readStored(): string {
   try {
-    return localStorage.getItem(STORAGE_KEY) || DEFAULT_PERSONA;
+    const stored = localStorage.getItem(STORAGE_KEY);
+    // Team Lead was merged into Architect.
+    return !stored || stored === 'team-lead' ? DEFAULT_PERSONA : stored;
   } catch {
     return DEFAULT_PERSONA;
   }

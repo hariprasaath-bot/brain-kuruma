@@ -6,20 +6,21 @@ import { IconComponent } from '../../shared/icon.component';
 import { EmptyComponent, ErrorComponent, LoadingComponent } from '../../shared/state-views.component';
 import { NewWorkflowDialogComponent } from './new-workflow-dialog.component';
 import { ResetDemoDialogComponent } from './reset-demo-dialog.component';
+import { EpicGroupComponent } from './epic-group.component';
 import { WorkflowCardComponent } from './workflow-card.component';
 
 type Filter = 'all' | 'in_progress' | 'completed';
 
 const FLOW_STEPS = [
   { icon: 'jira', title: 'Jira story', text: 'Pull a requirement from Jira (or type one in demo mode).' },
-  { icon: 'search', title: 'SME & architecture', text: 'Team Lead and Architect run agents that analyse and design.' },
+  { icon: 'search', title: 'SME & architecture', text: 'The Architect runs the analysis and design agents; a UX designer joins when screens change.' },
   { icon: 'code', title: 'Plan · build · review', text: 'Developer agents plan, implement and review the change.' },
   { icon: 'deploy', title: 'UAT & QA', text: 'DevOps deploys to UAT, QA verifies, then it is ready to ship.' },
 ];
 
 @Component({
   selector: 'app-workflows-page',
-  imports: [IconComponent, WorkflowCardComponent, NewWorkflowDialogComponent, ResetDemoDialogComponent, LoadingComponent, EmptyComponent, ErrorComponent],
+  imports: [IconComponent, WorkflowCardComponent, EpicGroupComponent, NewWorkflowDialogComponent, ResetDemoDialogComponent, LoadingComponent, EmptyComponent, ErrorComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -44,7 +45,7 @@ const FLOW_STEPS = [
       @if (workflows().length) {
         <div class="toolbar">
           <div class="segmented">
-            <button type="button" [class.active]="filter() === 'all'" (click)="filter.set('all')">All · {{ workflows().length }}</button>
+            <button type="button" [class.active]="filter() === 'all'" (click)="filter.set('all')">All · {{ topLevel().length }}</button>
             <button type="button" [class.active]="filter() === 'in_progress'" (click)="filter.set('in_progress')">
               In progress · {{ counts().in_progress }}
             </button>
@@ -88,7 +89,11 @@ const FLOW_STEPS = [
       } @else {
         <div class="grid">
           @for (wf of visible(); track wf.key) {
-            <app-workflow-card [wf]="wf" [now]="now()" />
+            @if (wf.type === 'epic') {
+              <app-epic-group [epic]="wf" [stories]="storiesOf(wf.key)" [now]="now()" />
+            } @else {
+              <app-workflow-card [wf]="wf" [now]="now()" />
+            }
           } @empty {
             <app-empty icon="search" title="No matching workflows" text="Try a different filter." />
           }
@@ -185,8 +190,23 @@ export class WorkflowsPageComponent {
   protected readonly query = signal('');
   protected readonly now = signal(Date.now());
 
+  /** Epics and stories of their own. A story split from an epic is shown inside its epic. */
+  protected readonly topLevel = computed(() => {
+    const keys = new Set(this.workflows().map((w) => w.key));
+    return this.workflows().filter((w) => !w.parentKey || !keys.has(w.parentKey));
+  });
+
+  private readonly storiesByEpic = computed(() => {
+    const map = new Map<string, Workflow[]>();
+    for (const w of this.workflows()) {
+      if (w.parentKey) map.set(w.parentKey, [...(map.get(w.parentKey) ?? []), w]);
+    }
+    for (const list of map.values()) list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    return map;
+  });
+
   protected readonly counts = computed(() => {
-    const list = this.workflows();
+    const list = this.topLevel();
     return {
       in_progress: list.filter((w) => w.status === 'in_progress').length,
       completed: list.filter((w) => w.status === 'completed').length,
@@ -196,24 +216,19 @@ export class WorkflowsPageComponent {
   protected readonly visible = computed(() => {
     const f = this.filter();
     const q = this.query().trim().toLowerCase();
-    // Keep an epic and its stories together: groups by most recent activity, then the epic, then its stories in build order.
-    const latest = new Map<string, string>();
-    for (const w of this.workflows()) {
-      const group = w.parentKey ?? w.key;
-      if ((w.updatedAt ?? '') > (latest.get(group) ?? '')) latest.set(group, w.updatedAt ?? '');
-    }
-    const group = (w: Workflow) => w.parentKey ?? w.key;
-    return this.workflows()
+    const matches = (w: Workflow) => w.key.toLowerCase().includes(q) || (w.title ?? '').toLowerCase().includes(q);
+    // Most recent activity first; an epic counts its stories' activity too.
+    const latest = (w: Workflow) =>
+      [w, ...this.storiesOf(w.key)].reduce((max, x) => ((x.updatedAt ?? '') > max ? (x.updatedAt ?? '') : max), '');
+    return this.topLevel()
       .filter((w) => f === 'all' || w.status === f)
-      .filter((w) => !q || w.key.toLowerCase().includes(q) || (w.title ?? '').toLowerCase().includes(q))
-      .sort(
-        (a, b) =>
-          (latest.get(group(b)) ?? '').localeCompare(latest.get(group(a)) ?? '') ||
-          group(a).localeCompare(group(b)) ||
-          (a.parentKey ? 1 : 0) - (b.parentKey ? 1 : 0) ||
-          (a.order ?? 0) - (b.order ?? 0),
-      );
+      .filter((w) => !q || matches(w) || this.storiesOf(w.key).some(matches))
+      .sort((a, b) => latest(b).localeCompare(latest(a)));
   });
+
+  protected storiesOf(key: string): Workflow[] {
+    return this.storiesByEpic().get(key) ?? [];
+  }
 
   constructor() {
     effect(() => {

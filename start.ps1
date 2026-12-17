@@ -55,8 +55,12 @@ if (Test-Port 8080) { throw 'Port 8080 is already in use. Is the factory already
 if (Test-Port 4200) { throw 'Port 4200 is already in use. Is the factory already running? Stop it with .\stop.ps1' }
 
 # 2. Sample git remote --------------------------------------------------------------------
-if (-not (Test-Path (Join-Path $root 'samples\remotes\demo-orders-service.git'))) {
-    Write-Step 'Creating the local git remote for the sample service'
+$missingRemote = Get-ChildItem -Directory (Join-Path $root 'samples') | Where-Object {
+    $_.Name -ne 'remotes' -and ((Test-Path (Join-Path $_.FullName 'pom.xml')) -or (Test-Path (Join-Path $_.FullName 'package.json'))) -and
+    -not (Test-Path (Join-Path $root ('samples\remotes\' + $_.Name + '.git')))
+}
+if ($missingRemote) {
+    Write-Step 'Creating the local git remotes for the sample projects'
     & (Join-Path $root 'scripts\init-sample-repo.ps1')
 }
 

@@ -16,10 +16,10 @@ class PackTest {
         Pack pack = Pack.load(PACK);
 
         assertThat(pack.personas()).extracting(PackModel.Persona::id)
-                .containsExactly("product-owner", "team-lead", "architect", "developer", "devops", "qa");
+                .containsExactly("product-owner", "architect", "ux-engineer", "developer", "devops", "qa");
         assertThat(pack.phases()).extracting(PackModel.Phase::id)
-                .containsExactly("requirement", "sme", "architecture", "dev-plan", "dev-build", "dev-review",
-                        "uat-deploy", "qa-verify", "ready");
+                .containsExactly("requirement", "sme", "ux", "architecture", "dev-plan", "dev-build", "dev-review",
+                        "uat-deploy", "qa-verify", "ready", "prod-deploy");
         assertThat(pack.agents()).containsKeys("sme", "architect", "planner", "builder", "reviewer", "deployer", "qa");
         assertThat(pack.agent("builder").orElseThrow().capabilities().bash()).contains("git", "mvn");
         assertThat(pack.skills()).containsKeys("repo-discovery", "sme-analysis", "coverage-check");
@@ -64,9 +64,23 @@ class PackTest {
     }
 
     @Test
+    void uxIsConditionalAndProdDeployIsAPlaceholder() {
+        Pack pack = Pack.load(PACK);
+        PackModel.Phase ux = pack.phases().stream().filter(p -> p.id().equals("ux")).findFirst().orElseThrow();
+        assertThat(ux.conditional()).isTrue();
+        assertThat(ux.when()).isEqualTo("uiChange");
+        assertThat(ux.persona()).isEqualTo("ux-engineer");
+        assertThat(pack.agents()).containsKey("ux-designer");
+        PackModel.Phase prod = pack.phases().get(pack.phases().size() - 1);
+        assertThat(prod.id()).isEqualTo("prod-deploy");
+        assertThat(prod.placeholder()).isTrue();
+        assertThat(prod.hasAgents()).isFalse();
+    }
+
+    @Test
     void loadsTheEpicFlow() {
         Pack pack = Pack.load(PACK);
-        assertThat(pack.epicFlow().phases()).containsExactly("requirement", "sme", "architecture");
+        assertThat(pack.epicFlow().phases()).containsExactly("requirement", "sme", "ux", "architecture");
         assertThat(pack.epicFlow().splitAfter()).isEqualTo("architecture");
         assertThat(pack.epicFlow().storyStartsAt()).isEqualTo("dev-plan");
         assertThat(pack.phases()).extracting(PackModel.Phase::id).contains(pack.epicFlow().storyStartsAt());

@@ -1,7 +1,7 @@
 ---
 id: angular-standards
 title: Angular project standards
-personas: [team-lead, architect, developer]
+personas: [architect, developer]
 ---
 
 # Angular project standards

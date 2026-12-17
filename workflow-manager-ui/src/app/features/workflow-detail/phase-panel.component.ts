@@ -40,6 +40,13 @@ export class PhasePanelComponent {
   protected readonly isRequirement = computed(() => this.phase().id === 'requirement');
   /** An epic's last phase: it tracks the stories instead of running an agent. */
   protected readonly isStories = computed(() => this.phase().id === 'stories');
+  protected readonly isPlaceholder = computed(() => !!this.phase().placeholder);
+  protected readonly storyReady = computed(() => this.workflow().status === 'completed');
+
+  protected summaryOf(phaseId: string): string | null {
+    const p = this.workflow().phases.find((x) => x.id === phaseId);
+    return p?.status === 'approved' ? (p.summary ?? 'Approved') : null;
+  }
   protected readonly isTerminal = computed(() => this.phase().id === 'ready' || (!this.phase().agents.length && !this.isRequirement()));
 
   /** Agents of this phase usable by the selected persona. */

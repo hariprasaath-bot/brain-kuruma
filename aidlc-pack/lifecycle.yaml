@@ -6,13 +6,18 @@
 # and design, and runs the rest of the lifecycle. Stories run one at a time:
 # the next opens when the previous one is ready to deploy.
 epic:
-  phases: [requirement, sme, architecture]
+  phases: [requirement, sme, ux, architecture]
   splitAfter: architecture
   storyStartsAt: dev-plan
 
 # A phase with agents runs one agent, then waits at a gate for its approver.
 # Approving moves the workflow to the next phase. Artifacts of every earlier
 # phase are copied into the next run's workspace: they are the state.
+#
+# `when: <fact>` makes a phase conditional: it is added to a workflow only if an
+# earlier agent set that fact to true in its state-update.json (the SME sets
+# uiChange), right after the phase before it is approved.
+# `placeholder: true` shows a phase that cannot run yet.
 phases:
   - id: requirement
     title: Requirement
@@ -26,11 +31,21 @@ phases:
   - id: sme
     title: SME analysis
     group: Discovery
-    persona: team-lead
-    approver: team-lead
+    persona: architect
+    approver: architect
     agents: [sme]
     outputs: [sme-analysis.md, repos.json]
     description: Pick the repositories, clone them, analyse the code and write SME level steps.
+
+  - id: ux
+    title: UX design
+    group: Design
+    persona: ux-engineer
+    approver: ux-engineer
+    agents: [ux-designer]
+    outputs: [design.md, mock/index.html]
+    when: uiChange
+    description: Only when the SME finds a UI change. Design notes and an HTML/CSS mock of the changed screens, styled like the existing app.
 
   - id: architecture
     title: Architecture
@@ -94,3 +109,13 @@ phases:
     agents: []
     outputs: []
     description: Every gate passed. The change can go to production.
+
+  - id: prod-deploy
+    title: Production deploy
+    group: Release
+    persona: devops
+    approver: devops
+    agents: []
+    outputs: []
+    placeholder: true
+    description: Placeholder. Releasing to production is not automated yet.

@@ -1,0 +1,9 @@
+{
+  "name": "demo-orders-ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Back-office screens for the demo orders service (static HTML, CSS and JavaScript).",
+  "scripts": {
+    "start": "npx --yes http-server . -p 4300 -c-1"
+  }
+}

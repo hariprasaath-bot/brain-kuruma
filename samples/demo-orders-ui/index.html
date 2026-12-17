@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orders · Back office</title>
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/components.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <span class="brand">Orders back office</span>
+      <nav>
+        <a href="index.html" class="active">Orders</a>
+        <a href="#">Customers</a>
+        <a href="#">Reports</a>
+      </nav>
+    </header>
+
+    <main class="page">
+      <div class="page-header">
+        <div>
+          <h1>Orders</h1>
+          <p class="subtitle">Every order, newest first.</p>
+        </div>
+        <div class="actions">
+          <button class="btn btn-primary" type="button">New order</button>
+        </div>
+      </div>
+
+      <div id="error" class="alert alert-error" hidden></div>
+
+      <section class="card">
+        <table class="table">
+          <thead>
+            <tr><th>Order</th><th>Customer</th><th>Status</th><th>Created</th><th class="num">Total</th></tr>
+          </thead>
+          <tbody id="orders">
+            <tr><td colspan="5" class="empty">Loading orders…</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+
+    <script src="js/config.js"></script>
+    <script src="js/format.js"></script>
+    <script src="js/orders.js"></script>
+  </body>
+</html>

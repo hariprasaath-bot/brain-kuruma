@@ -1,7 +1,7 @@
 ---
 id: glossary
 title: Glossary
-personas: [product-owner, team-lead, architect, developer, devops, qa]
+personas: [product-owner, architect, developer, devops, qa]
 ---
 
 # Glossary

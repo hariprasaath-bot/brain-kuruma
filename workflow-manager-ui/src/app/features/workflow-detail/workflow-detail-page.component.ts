@@ -20,6 +20,10 @@ const POLL_MS = 5000;
 const IDLE_POLL_MS = 10000;
 
 import { EpicStoriesComponent } from './epic-stories.component';
+import { ApiService, apiErrorMessage } from '../../core/api.service';
+import { TeamMember } from '../../core/models';
+import { PersonaService } from '../../core/persona.service';
+import { AssigneeChipComponent } from '../../shared/assignee-chip.component';
 
 @Component({
   selector: 'app-workflow-detail-page',
@@ -39,6 +43,7 @@ import { EpicStoriesComponent } from './epic-stories.component';
     AuditHistoryComponent,
     ArtifactViewerComponent,
     EpicStoriesComponent,
+    AssigneeChipComponent,
   ],
   providers: [WorkflowDetailStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,8 +64,34 @@ export class WorkflowDetailPageComponent {
   protected readonly wf = this.store.workflow;
   protected readonly phase = this.store.selectedPhase;
   protected readonly approvedCount = computed(() => this.wf()?.phases.filter((p) => p.status === 'approved').length ?? 0);
+  protected readonly realPhaseCount = computed(() => this.wf()?.phases.filter((p) => !p.placeholder).length ?? 0);
+
+  private readonly api = inject(ApiService);
+  private readonly persona = inject(PersonaService);
+  /** People a story can be handed to: active members of the Team. */
+  protected readonly team = signal<TeamMember[]>([]);
+  protected readonly assigning = signal(false);
+  protected readonly assignError = signal<string | null>(null);
+
+  protected reassign(email: string): void {
+    const w = this.wf();
+    if (!w) return;
+    this.assigning.set(true);
+    this.assignError.set(null);
+    this.api.assign(w.key, email || null, this.persona.selectedId()).subscribe({
+      next: () => {
+        this.assigning.set(false);
+        this.store.refresh();
+      },
+      error: (e) => {
+        this.assigning.set(false);
+        this.assignError.set(apiErrorMessage(e));
+      },
+    });
+  }
 
   constructor() {
+    this.api.team().subscribe({ next: (t) => this.team.set(t.filter((m) => m.active)), error: () => this.team.set([]) });
     effect(() => {
       const key = this.key();
       untracked(() => this.store.init(key));

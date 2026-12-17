@@ -7,19 +7,21 @@ All bodies are JSON. Times are ISO-8601 strings. No auth: the UI sends the selec
 
 `GET /api/personas`
 ```json
-[{ "id": "team-lead", "name": "Team Lead", "description": "Owns the workflow, runs the SME agent",
-   "color": "#2563eb", "agents": ["sme"], "approves": ["sme"] }]
+[{ "id": "architect", "name": "Architect", "description": "Starts the workflow, runs the SME analysis and designs the solution",
+   "color": "#0891b2", "agents": ["sme", "architect"], "approves": ["sme", "architecture"] }]
 ```
-Persona ids: `product-owner`, `team-lead`, `architect`, `developer`, `qa`, `devops`.
+Persona ids: `product-owner`, `architect`, `ux-engineer`, `developer`, `devops`, `qa`. (`team-lead` was merged into `architect`; the API still accepts it for older workflows.)
 
 `GET /api/lifecycle` – ordered phases
 ```json
-[{ "id": "sme", "title": "SME analysis", "group": "Discovery", "persona": "team-lead",
-   "approver": "team-lead", "agents": ["sme"], "outputs": ["sme-analysis.md", "repos.json"],
-   "description": "..." }]
+[{ "id": "ux", "title": "UX design", "group": "Design", "persona": "ux-engineer",
+   "approver": "ux-engineer", "agents": ["ux-designer"], "outputs": ["design.md", "mock/index.html"],
+   "description": "...", "when": "uiChange", "placeholder": false }]
 ```
-Phase ids in order: `requirement`, `sme`, `architecture`, `dev-plan`, `dev-build`, `dev-review`, `uat-deploy`, `qa-verify`, `ready`.
-`requirement` has no agents (it comes from Jira). `ready` is terminal (no agents).
+Phase ids in order: `requirement`, `sme`, `ux`, `architecture`, `dev-plan`, `dev-build`, `dev-review`, `uat-deploy`, `qa-verify`, `ready`, `prod-deploy`.
+- `requirement` has no agents (it comes from Jira). `ready` is terminal (no agents).
+- `when: <fact>` marks a conditional phase. A new workflow doesn't include it. It is inserted when the phase before it is approved, if an agent set that fact to true in its state update (the SME sets `uiChange` and `uiChangeReason`). Otherwise a `skipped` history entry records why.
+- `placeholder: true` (`prod-deploy`) is shown but has no agents and never runs.
 
 `GET /api/agents`
 ```json
@@ -42,7 +44,7 @@ Phase ids in order: `requirement`, `sme`, `architecture`, `dev-plan`, `dev-build
 `POST /api/workflows` – create from a Jira id
 ```json
 { "jiraKey": "DEMO-101", "title": "optional, used when Jira is not configured",
-  "requirement": "optional markdown, used when Jira is not configured", "persona": "team-lead",
+  "requirement": "optional markdown, used when Jira is not configured", "persona": "architect",
   "type": "story | epic (default story)" }
 ```
 Returns `Workflow`. 409 if it exists. 400 `{ "error": "..." }` if Jira is not configured and no requirement given.
@@ -66,27 +68,29 @@ An **epic** gets only the phases in `lifecycle.yaml → epic.phases` (requiremen
   "parentKey": "story of an epic: DEMO-20", "parentTitle": "...", "order": 1, "storyCount": 3,
   "stories": ["epic: DEMO-20-S1", "DEMO-20-S2"],
   "storyRefs": [{ "key": "DEMO-20-S1", "title": "...", "order": 1, "status": "in_progress", "currentPhase": "dev-build",
-                  "currentPhaseTitle": "Build", "phaseStatus": "running", "branch": "feature/DEMO-20-S1-...", "summary": "..." }],
+                  "currentPhaseTitle": "Build", "phaseStatus": "running", "branch": "feature/DEMO-20-S1-...", "summary": "...",
+                  "assignee": { "name": "Asha Raman", "email": "asha@example.com" } }],
+  "assignee": { "name": "Asha Raman", "email": "asha@example.com", "assignedAt": "...", "assignedBy": "auto | <persona>" },
   "currentPhase": "architecture", "createdAt": "...", "updatedAt": "...",
   "repos": [{ "name": "demo-orders-service", "url": "file:///...", "branch": "feature/DEMO-101-cancel-order" }],
   "phases": [{
-     "id": "sme", "title": "SME analysis", "group": "Discovery", "persona": "team-lead", "approver": "team-lead",
-     "agents": ["sme"], "status": "locked | ready | running | awaiting_approval | approved | changes_requested | failed",
+     "id": "sme", "title": "SME analysis", "group": "Discovery", "persona": "architect", "approver": "architect",
+     "agents": ["sme"], "placeholder": false, "status": "locked | ready | running | awaiting_approval | approved | changes_requested | failed",
      "startedAt": null, "completedAt": null, "approvedBy": null, "approvedAt": null,
      "runs": ["run-id-1"], "artifacts": ["sme/sme-analysis.md", "sme/repos.json"],
-     "feedback": [{ "by": "team-lead", "type": "approve | changes", "comment": "...", "at": "..." }]
+     "feedback": [{ "by": "architect", "type": "approve | changes", "comment": "...", "at": "..." }]
   }],
-  "history": [{ "at": "...", "persona": "team-lead", "action": "approved", "phase": "sme", "detail": "..." }]
+  "history": [{ "at": "...", "persona": "architect", "action": "approved", "phase": "sme", "detail": "..." }]
 }
 ```
 
 `POST /api/workflows/{key}/phases/{phaseId}/runs` – trigger an agent
 ```json
-{ "agentId": "sme", "harness": "opencode", "prompt": "free text from the user", "persona": "team-lead" }
+{ "agentId": "sme", "harness": "opencode", "prompt": "free text from the user", "persona": "architect" }
 ```
 Returns `Run` (status `running`). 409 if the phase is not `ready | changes_requested | failed` or a run is active.
 
-`POST /api/workflows/{key}/phases/{phaseId}/approve` body `{ "persona": "team-lead", "comment": "optional" }` → `Workflow`
+`POST /api/workflows/{key}/phases/{phaseId}/approve` body `{ "persona": "architect", "comment": "optional" }` → `Workflow`
 `POST /api/workflows/{key}/phases/{phaseId}/request-changes` body `{ "persona": "...", "comment": "required" }` → `Workflow`
 
 Within `dev-plan`, `dev-build`, `dev-review` each phase has one agent (planner, builder, reviewer).
@@ -96,7 +100,7 @@ Within `dev-plan`, `dev-build`, `dev-review` each phase has one agent (planner, 
 `GET /api/runs/{runId}` – `Run`
 ```json
 { "id": "...", "workflowKey": "DEMO-101", "phase": "sme", "agent": "sme", "harness": "opencode",
-  "persona": "team-lead", "prompt": "...", "model": "byom/qwen2.5-coder",
+  "persona": "architect", "prompt": "...", "model": "byom/qwen2.5-coder",
   "status": "running | succeeded | failed | cancelled", "startedAt": "...", "finishedAt": null,
   "durationMs": 0, "exitCode": null, "error": null,
   "metrics": { "turns": 0, "toolCalls": 0, "inputTokens": 0, "outputTokens": 0, "cost": 0.0, "failures": 0 } }
@@ -118,10 +122,22 @@ Past events are replayed first, then live ones. The stream completes after `run.
 ```
 `POST /api/runs/{runId}/cancel` → `Run`
 
+## Team
+
+`GET /api/team` → `[{ "name": "Asha Raman", "email": "asha@example.com", "role": "developer", "active": true }]`
+`PUT /api/team` body: the whole list → the saved list. 400 for a bad email, a duplicate email or an unknown role (roles are persona ids). Stored in `data/team.json`; Reset demo keeps it.
+
+Assignment:
+- When a story's architecture phase is approved, or when an epic is split, each story gets the **active developer with the fewest open stories**; ties go to whoever is listed first.
+- With no active developer, the story stays unassigned and a history entry says so.
+
+`POST /api/workflows/{key}/assignee` body `{ "email": "asha@example.com" | null, "persona": "architect" }` → `Workflow` (reassign or unassign a story; not an epic).
+
 ## Artifacts
 
 `GET /api/workflows/{key}/artifacts` → `[{ "phase": "sme", "path": "sme/sme-analysis.md", "size": 1234, "updatedAt": "..." }]`
 `GET /api/workflows/{key}/artifacts/content?path=sme/sme-analysis.md` → `{ "path", "content" }`
+`GET /api/workflows/{key}/files/ux/mock/index.html` → the file itself with its content type, so an HTML mock loads its own `styles.css`. It is served with `Content-Security-Policy: sandbox; script-src 'none'; default-src 'self'`, so no scripts run and nothing outside the artifact folder loads.
 
 ## Library (the AIDLC pack)
 

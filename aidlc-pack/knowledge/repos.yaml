@@ -10,6 +10,13 @@ repos:
     owns: [orders, order status, order lifecycle, /api/orders]
     notes: Sample Spring Boot 3 service used for the POC demo. Has JaCoCo and actuator.
 
+  - name: demo-orders-ui
+    url: file:///{aidlc_home}/samples/remotes/demo-orders-ui.git
+    defaultBranch: main
+    stack: html
+    owns: [order screens, orders list, order details page, back office UI]
+    notes: Sample back-office UI for demo-orders-service. Static HTML, CSS and JavaScript; design tokens in css/tokens.css, shared components in css/components.css.
+
   # - name: orders-ui
   #   url: https://gitlab.example.com/shop/orders-ui.git
   #   defaultBranch: main

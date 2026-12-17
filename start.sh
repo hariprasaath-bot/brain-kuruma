@@ -4,7 +4,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 for t in java mvn node npm git; do command -v "$t" >/dev/null || { echo "Missing on PATH: $t"; exit 1; }; done
-[ -d "$ROOT/samples/remotes/demo-orders-service.git" ] || bash "$ROOT/scripts/init-sample-repo.sh"
+for d in "$ROOT"/samples/*/; do n="$(basename "$d")"; [ "$n" != remotes ] && { [ -f "$d/pom.xml" ] || [ -f "$d/package.json" ]; } && [ ! -d "$ROOT/samples/remotes/$n.git" ] && { bash "$ROOT/scripts/init-sample-repo.sh"; break; } || true; done
 JAR="$ROOT/backend/workflow-manager-api/target/workflow-manager-api.jar"
 if [ "${1:-}" = "--rebuild" ] || [ ! -f "$JAR" ] || [ -n "$(find "$ROOT/backend" -path '*/target' -prune -o -newer "$JAR" -type f \( -name '*.java' -o -name pom.xml -o -name '*.properties' \) -print -quit)" ]; then
   (cd "$ROOT/backend" && mvn -q package -DskipTests)

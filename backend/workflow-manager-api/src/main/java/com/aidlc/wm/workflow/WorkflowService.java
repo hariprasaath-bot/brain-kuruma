@@ -6,6 +6,8 @@ import com.aidlc.core.pack.PackModel.EpicFlow;
 import com.aidlc.core.pack.PackModel.Phase;
 import com.aidlc.wm.api.ApiException;
 import com.aidlc.wm.jira.JiraClient;
+import com.aidlc.wm.team.TeamMember;
+import com.aidlc.wm.team.TeamService;
 import com.aidlc.wm.pack.PackService;
 import com.aidlc.wm.workflow.Workflow.PhaseState;
 import org.slf4j.Logger;
@@ -41,11 +43,13 @@ public class WorkflowService {
     private final WorkflowStore store;
     private final PackService packs;
     private final JiraClient jira;
+    private final TeamService team;
 
-    public WorkflowService(WorkflowStore store, PackService packs, JiraClient jira) {
+    public WorkflowService(WorkflowStore store, PackService packs, JiraClient jira, TeamService team) {
         this.store = store;
         this.packs = packs;
         this.jira = jira;
+        this.team = team;
     }
 
     public static String now() {
@@ -98,7 +102,7 @@ public class WorkflowService {
             wf.source = "jira";
             String description = String.valueOf(issue.getOrDefault("description", ""));
             wf.requirement = "# " + key + ": " + wf.title + "\n\n" + description.trim()
-                    + (requirement == null || requirement.isBlank() ? "" : "\n\n## Notes from the Team Lead\n\n" + requirement.trim())
+                    + (requirement == null || requirement.isBlank() ? "" : "\n\n## Notes from the Architect\n\n" + requirement.trim())
                     + "\n\nJira: " + wf.jiraUrl + "\n";
         } else {
             if (requirement == null || requirement.isBlank()) {
@@ -113,6 +117,9 @@ public class WorkflowService {
         for (Phase phase : packs.pack().phases()) {
             if (epic && !flow.phases().contains(phase.id())) {
                 continue;
+            }
+            if (phase.conditional()) {
+                continue; // added later, if an earlier agent says it is needed
             }
             wf.phases.add(phaseState(phase));
         }
@@ -156,7 +163,7 @@ public class WorkflowService {
         if (!ps.agents.contains(agentId)) {
             throw ApiException.badRequest("Agent " + agentId + " does not belong to phase " + phaseId);
         }
-        if (persona != null && !persona.equals(ps.persona)) {
+        if (persona != null && !canonical(persona).equals(canonical(ps.persona))) {
             throw ApiException.forbidden("Only the " + ps.persona + " persona runs " + ps.title + " (you are " + persona + ")");
         }
         if (!List.of(PhaseState.READY, PhaseState.CHANGES_REQUESTED, PhaseState.FAILED, PhaseState.AWAITING_APPROVAL)
@@ -244,6 +251,7 @@ public class WorkflowService {
         ps.approvedAt = now();
         ps.feedback.add(feedback(persona, "approve", comment));
         history(wf, persona, "approved", phaseId, comment == null || comment.isBlank() ? "Approved" : comment);
+        addConditionalPhases(wf, ps, persona);
 
         if (wf.isEpic() && phaseId.equals(packs.pack().epicFlow().splitAfter())) {
             List<Map<String, Object>> breakdown = readStories(wf);
@@ -261,6 +269,11 @@ public class WorkflowService {
             writeStateFile(wf);
             touch(wf);
             return wf;
+        }
+
+        if (!wf.isEpic() && wf.parentKey == null && wf.assignee == null
+                && phaseId.equals(packs.pack().epicFlow().splitAfter())) {
+            assign(wf, openLoad(), "auto");
         }
 
         int index = wf.phases.indexOf(ps);
@@ -311,6 +324,107 @@ public class WorkflowService {
         comment(wf, "[AIDLC] " + ps.title + ": changes requested by " + persona + ": " + comment);
         touch(wf);
         return wf;
+    }
+
+    /** Hands a story to another team member, or to nobody when email is blank. */
+    public synchronized Workflow reassign(String key, String email, String persona) {
+        Workflow wf = get(key);
+        if (wf.isEpic()) {
+            throw ApiException.badRequest("Assign the epic's stories, not the epic");
+        }
+        Workflow.Assignee before = wf.assignee;
+        if (email == null || email.isBlank()) {
+            wf.assignee = null;
+            history(wf, persona, "unassigned", wf.currentPhase, before == null ? "Unassigned" : "Unassigned from " + before.name);
+        } else {
+            TeamMember m = team.byEmail(email)
+                    .orElseThrow(() -> ApiException.badRequest(email + " is not on the Team page"));
+            wf.assignee = assignee(m, persona);
+            history(wf, persona, "assigned", wf.currentPhase, "Assigned to " + m.name
+                    + (before == null ? "" : " (was " + before.name + ")"));
+            comment(wf, "[AIDLC] " + wf.key + " assigned to " + m.name + " by " + persona + ".");
+        }
+        touch(wf);
+        fillStoryRefs(wf);
+        return wf;
+    }
+
+    /** Open stories per assignee email: what a new story is balanced against. */
+    private Map<String, Integer> openLoad() {
+        Map<String, Integer> load = new java.util.HashMap<>();
+        for (Workflow w : store.all()) {
+            if (w.assignee != null && w.assignee.email != null && !Workflow.COMPLETED.equals(w.status)) {
+                load.merge(w.assignee.email, 1, Integer::sum);
+            }
+        }
+        return load;
+    }
+
+    /** Picks the least busy active developer from the Team; leaves the story unassigned if there is none. */
+    private void assign(Workflow wf, Map<String, Integer> load, String by) {
+        java.util.Optional<TeamMember> pick = team.pickDeveloper(load);
+        if (pick.isEmpty()) {
+            history(wf, "factory", "unassigned", wf.currentPhase,
+                    "No active developer on the Team page, so nobody was assigned. Add developers and assign the story.");
+            return;
+        }
+        TeamMember m = pick.get();
+        wf.assignee = assignee(m, by);
+        load.merge(m.email, 1, Integer::sum);
+        history(wf, "factory", "assigned", wf.currentPhase, "Assigned to " + m.name + " (" + (load.get(m.email) - 1)
+                + " other open " + (load.get(m.email) == 2 ? "story" : "stories") + ")");
+        comment(wf, "[AIDLC] " + wf.key + " assigned to " + m.name + ".");
+    }
+
+    private static Workflow.Assignee assignee(TeamMember m, String by) {
+        Workflow.Assignee a = new Workflow.Assignee();
+        a.name = m.name;
+        a.email = m.email;
+        a.assignedAt = now();
+        a.assignedBy = by;
+        return a;
+    }
+
+    /**
+     * Phases with {@code when: <fact>} that follow {@code approved} in the lifecycle are added now if
+     * an agent set the fact to true (the SME sets uiChange), and noted as skipped otherwise.
+     */
+    private void addConditionalPhases(Workflow wf, PhaseState approved, String persona) {
+        List<Phase> all = packs.pack().phases();
+        int at = -1;
+        for (int i = 0; i < all.size(); i++) {
+            if (all.get(i).id().equals(approved.id)) {
+                at = i;
+            }
+        }
+        if (at < 0) {
+            return;
+        }
+        int insertAt = wf.phases.indexOf(approved) + 1;
+        EpicFlow flow = packs.pack().epicFlow();
+        for (int i = at + 1; i < all.size() && all.get(i).conditional(); i++) {
+            Phase c = all.get(i);
+            if (wf.phase(c.id()) != null || (wf.isEpic() && !flow.phases().contains(c.id()))) {
+                continue;
+            }
+            String reason = text(wf.state.get(c.when() + "Reason"));
+            if (!truthy(wf.state.get(c.when()))) {
+                Object value = wf.state.get(c.when());
+                history(wf, persona, "skipped", c.id(), c.title() + " is not needed (" + c.when() + " is "
+                        + (value == null ? "not set" : value) + ")"
+                        + (reason == null ? "" : ": " + reason));
+                continue;
+            }
+            PhaseState added = phaseState(c);
+            added.summary = reason == null ? "Added because " + c.when() + " is true" : reason;
+            wf.phases.add(insertAt++, added);
+            history(wf, persona, "phase_added", c.id(), c.title() + " added for " + added.persona
+                    + (reason == null ? "" : ": " + reason));
+        }
+    }
+
+    private static boolean truthy(Object value) {
+        return value instanceof Boolean b ? b : value != null && List.of("true", "yes", "y", "1").contains(value.toString().trim().toLowerCase());
     }
 
     /** Feedback the next run of a phase must address. */
@@ -384,6 +498,7 @@ public class WorkflowService {
         }
         String previousBranch = null;
         int count = breakdown.size();
+        Map<String, Integer> load = openLoad();
         for (int i = 0; i < count; i++) {
             Map<String, Object> item = breakdown.get(i);
             String key = epic.key + "-S" + (i + 1);
@@ -419,6 +534,9 @@ public class WorkflowService {
             }
             boolean reached = false;
             for (Phase phase : packs.pack().phases()) {
+                if (phase.conditional() && epic.phase(phase.id()) == null) {
+                    continue; // e.g. no UX phase when the epic has no UI change
+                }
                 PhaseState ps = phaseState(phase);
                 if (phase.id().equals(flow.storyStartsAt())) {
                     reached = true;
@@ -459,6 +577,7 @@ public class WorkflowService {
             story.state.put("branch", branch);
             story.state.put("baseBranch", storyBase);
             history(story, persona, "created", "requirement", "Story " + story.order + " of " + count + " split from epic " + epic.key);
+            assign(story, load, "auto");
             history(story, persona, i == 0 ? "opened" : "queued", flow.storyStartsAt(), i == 0
                     ? "First story of the epic: ready for the developer"
                     : "Waits until " + epic.key + "-S" + i + " is ready to deploy");
@@ -542,7 +661,9 @@ public class WorkflowService {
         StringBuilder md = new StringBuilder("# ").append(story.key).append(": ").append(story.title).append("\n\n");
         md.append("Story ").append(story.order).append(" of ").append(story.storyCount).append(" of epic **")
                 .append(epic.key).append(": ").append(epic.title).append("**. The whole epic is in `epic.md`; ")
-                .append("its analysis and design are in `sme/` and `architecture/`. Deliver only this story.\n\n");
+                .append("its analysis and design are in `sme/` and `architecture/`")
+                .append(epic.phase("ux") != null ? ", and the UX design and HTML mock are in `ux/`" : "")
+                .append(". Deliver only this story.\n\n");
         String description = text(item.get("description"));
         if (description != null) {
             md.append(description).append("\n\n");
@@ -592,6 +713,7 @@ public class WorkflowService {
             ref.phaseStatus = current == null ? null : current.status;
             ref.branch = text(s.state.get("branch"));
             ref.summary = current == null ? null : current.summary;
+            ref.assignee = s.assignee;
             wf.storyRefs.add(ref);
         }
     }
@@ -613,6 +735,10 @@ public class WorkflowService {
         ps.persona = phase.persona();
         ps.approver = phase.approver();
         ps.agents = new ArrayList<>(phase.agents() == null ? List.of() : phase.agents());
+        ps.placeholder = phase.placeholder();
+        if (phase.placeholder()) {
+            ps.summary = phase.description();
+        }
         return ps;
     }
 
@@ -699,8 +825,13 @@ public class WorkflowService {
         return ps;
     }
 
+    /** Team Lead was merged into Architect: workflows saved before that still name it. */
+    static String canonical(String persona) {
+        return "team-lead".equals(persona) ? "architect" : persona;
+    }
+
     private static void checkApprover(PhaseState ps, String persona) {
-        if (persona == null || !persona.equals(ps.approver)) {
+        if (persona == null || !canonical(persona).equals(canonical(ps.approver))) {
             throw ApiException.forbidden("Only the " + ps.approver + " persona approves " + ps.title
                     + (persona == null ? "" : " (you are " + persona + ")"));
         }

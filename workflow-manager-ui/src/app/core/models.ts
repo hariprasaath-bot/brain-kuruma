@@ -68,6 +68,7 @@ export type PhaseStatus =
   | 'failed';
 
 export interface Repo {
+  defaultBranch?: string | null;
   name: string;
   url: string;
   branch: string;
@@ -87,6 +88,8 @@ export interface WorkflowPhase {
   persona: PersonaId | null;
   approver: PersonaId | null;
   agents: string[];
+  /** Shown in the lifecycle but cannot run yet (production deploy). */
+  placeholder?: boolean;
   status: PhaseStatus;
   /** One line from the agent's state update (or the factory, for epic and story bookkeeping). */
   summary?: string | null;
@@ -117,6 +120,24 @@ export interface StoryRef {
   phaseStatus: PhaseStatus | null;
   branch: string | null;
   summary: string | null;
+  assignee?: Assignee | null;
+}
+
+/** The developer who delivers a story: picked from the Team when its design is approved. */
+export interface Assignee {
+  name: string;
+  email: string;
+  assignedAt: string;
+  /** 'auto' when the factory picked them, else the persona that reassigned. */
+  assignedBy: string;
+}
+
+export interface TeamMember {
+  name: string;
+  email: string;
+  /** A persona id: developer, qa, devops… Only active developers get stories. */
+  role: string;
+  active: boolean;
 }
 
 export interface Workflow {
@@ -130,6 +151,7 @@ export interface Workflow {
   /** Epic: its stories in build order. */
   stories?: string[];
   storyRefs?: StoryRef[];
+  assignee?: Assignee | null;
   title: string;
   jiraUrl: string | null;
   requirement: string;

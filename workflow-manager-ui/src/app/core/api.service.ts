@@ -15,6 +15,7 @@ import {
   Persona,
   Run,
   Settings,
+  TeamMember,
   SettingsUpdate,
   TestResult,
   TriggerRunRequest,
@@ -133,6 +134,20 @@ export class ApiService {
   }
 
   // Settings
+  team(): Observable<TeamMember[]> {
+    return this.http.get<TeamMember[]>(`${API_BASE}/team`);
+  }
+  saveTeam(members: TeamMember[]): Observable<TeamMember[]> {
+    return this.http.put<TeamMember[]>(`${API_BASE}/team`, members);
+  }
+  assign(key: string, email: string | null, persona: string): Observable<Workflow> {
+    return this.http.post<Workflow>(`${API_BASE}/workflows/${enc(key)}/assignee`, { email, persona });
+  }
+  /** URL of an artifact as a file: an HTML mock loads its own stylesheet from here. */
+  artifactFileUrl(key: string, path: string): string {
+    return `${API_BASE}/workflows/${enc(key)}/files/${path.split('/').map(encodeURIComponent).join('/')}`;
+  }
+
   settings(): Observable<Settings> {
     return this.http.get<Settings>(`${API_BASE}/settings`);
   }

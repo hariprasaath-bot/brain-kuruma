@@ -3,9 +3,13 @@
 A Jira story moves through the AIDLC lifecycle. At every phase a persona triggers an AI agent, watches it work live, and approves or sends it back.
 
 ```
-requirement → SME → architecture → dev plan → dev build → dev review → UAT deploy → QA verify → ready to deploy
-   (Jira)    team lead  architect   ───────── developer ─────────────   devops       qa
+requirement → SME → [UX design] → architecture → dev plan → dev build → dev review → UAT deploy → QA verify → ready → production deploy
+   (Jira)    architect  ux engineer   architect   ───────── developer ─────────────   devops       qa               (placeholder)
 ```
+
+- **UX design** is added only when the SME agent reports a UI change (`uiChange: true`).
+- **Production deploy** is a placeholder screen: it shows what a release would contain, and can't run yet.
+- When the design is approved, each story is **assigned to a developer** from the Team page.
 
 | Part | What it is |
 |---|---|
@@ -15,9 +19,10 @@ requirement → SME → architecture → dev plan → dev build → dev review �
 | `backend/aidlc-core/` | Shared pack loader, run contract (spec, events, metrics) and MCP renderer |
 | `aidlc-pack/` | The vendor-agnostic AIDLC pack: personas, lifecycle, agents, rules, skills, knowledge base, Jira MCP |
 | `samples/demo-orders-service/` | Sample Spring Boot service the agents work on (JaCoCo, actuator) |
+| `samples/demo-orders-ui/` | Sample back-office UI for it (static HTML, CSS and JavaScript), which the UX designer studies |
 | `docs/api-contract.md` | REST and SSE contract between the UI and the API |
 
-No database: Jira plus files. Workflows live in `data/workflows/<KEY>/` (`workflow.json` and `docs/`, which holds the artifacts each phase hands to the next). Runs live in `data/runs/<id>/` (`spec.json`, `events.jsonl`, `run.json`, `factory-cli.log`). Settings are stored in `data/settings.json` on this machine.
+No database: Jira plus files. Workflows live in `data/workflows/<KEY>/` (`workflow.json` and `docs/`, which holds the artifacts each phase hands to the next). Runs live in `data/runs/<id>/` (`spec.json`, `events.jsonl`, `run.json`, `factory-cli.log`). Settings are stored in `data/settings.json` and the team in `data/team.json`, on this machine only.
 
 ## Run it
 
@@ -52,39 +57,47 @@ cd workflow-manager-ui; npm install; npm start
 
 ## Demo script
 
-1. **Persona: Team Lead.** Click New workflow and enter a Jira key.
+0. **Team page.** Add your developers (name, email, role Developer). Stories are assigned to them automatically.
+1. **Persona: Architect.** Click New workflow and enter a Jira key.
    - Without Jira configured, demo mode asks for a title and requirement. Example: *DEMO-1 "Cancel an order before shipping": as a customer I want to cancel an order that has not shipped yet.*
 2. **SME phase.**
    1. Pick the SME agent and a harness, add a prompt and Run.
    2. The console streams the agent: it reads `knowledge/repos.yaml`, clones the repos it needs, scans the code and writes `sme-analysis.md` and `repos.json`.
    3. The workspace is deleted afterwards.
-   4. Read the artifacts, then Approve or Request changes. Requested changes are fed back to the next run.
-3. **Persona: Architect.** The Architect gets a fresh workspace and the repos chosen in the SME phase. It writes `architecture.md`, `branching.md` and ADRs, and sets the feature branch.
-4. **Persona: Developer.** Three agents run in sequence:
+   4. The SME also decides whether users will see a change on screen, and writes `uiChange` and `uiChangeReason` in `state-update.json`.
+   5. Read the artifacts, then Approve or Request changes. Requested changes are fed back to the next run.
+3. **Persona: UX Engineer (only when there is a UI change).** Approving the SME phase adds a **UX design** phase. The UX designer agent studies the UI repository (screens, design tokens, shared components) and writes:
+   - `ux/design.md`: screens, flow, states, copy, styles used and notes for developers;
+   - `ux/mock/index.html` and `styles.css`: a static HTML/CSS mock built from the app's own styles, with new parts outlined.
+
+   Click the mock in the artifacts panel to preview it. It is shown in a sandbox with scripts and outside requests blocked. The architect, planner and builder all follow the design.
+4. **Persona: Architect.** The Architect gets a fresh workspace and the repos chosen in the SME phase. It writes `architecture.md`, `branching.md` and ADRs, and sets the feature branch. Approving it assigns the story to the active developer with the fewest open stories; reassign it from the story's header.
+5. **Persona: Developer.** Three agents run in sequence:
    - **Planning** writes `plan.md` on the architect's branch.
    - **Build** creates the branch, commits and pushes, then writes `build-report.md`.
    - **Review** pulls the branch and writes `review.md`.
-5. **Persona: DevOps.** The deploy agent builds the jar. The Factory CLI starts it on a free port, waits for `/actuator/health` and records the UAT URL in `deployment.md`.
-6. **Persona: QA.** The QA agent checks UAT health and the JaCoCo line coverage (70% threshold). Functional tests are bypassed in this POC. Approving moves the story to **Ready to deploy**.
+6. **Persona: DevOps.** The deploy agent builds the jar. The Factory CLI starts it on a free port, waits for `/actuator/health` and records the UAT URL in `deployment.md`.
+7. **Persona: QA.** The QA agent checks UAT health and the JaCoCo line coverage (70% threshold). Functional tests are bypassed in this POC. Approving moves the story to **Ready to deploy**.
+8. **Production deploy** is a placeholder: its screen lists the release branch, UAT and QA results and the planned release steps, with the deploy button disabled.
 
 ### Epics
 
 Choose **Epic** in New workflow to give the factory a bigger piece of work:
 
-1. **SME and Architecture run once for the whole epic.** The architect designs it and, with the `split-epic` skill, writes `architecture/stories.json`: ordered stories, each a vertical slice with acceptance criteria.
-2. **Approving the architecture creates the stories** `<EPIC>-S1`, `-S2` and so on. Each is its own workflow that starts at **Plan**, with the epic's analysis and design copied in, plus `epic.md` for the big picture.
+1. **SME, UX design (if needed) and Architecture run once for the whole epic.** The architect designs it and, with the `split-epic` skill, writes `architecture/stories.json`: ordered stories, each a vertical slice with acceptance criteria.
+2. **Approving the architecture creates the stories** `<EPIC>-S1`, `-S2` and so on. Each is its own workflow that starts at **Plan**, with the epic's analysis, UX design and architecture copied in, plus `epic.md` for the big picture. Each story is assigned to a developer from the Team page, balancing open stories.
 3. **The developer works the stories one by one.** Only S1 is open. When a story reaches **Ready to deploy**, the next one opens.
 4. **Stories build on each other.** Story N's branch starts from story N-1's branch, so merge them in order.
-5. **The epic's page lists its stories** with their phase and branch. It completes when the last story is ready to deploy.
+5. **Stories are shown inside their epic** on the Workflows page and on the epic's page, with each one's developer, phase and branch. The epic completes when the last story is ready to deploy.
 
 Which phases an epic runs, and where stories start, is set under `epic:` in `aidlc-pack/lifecycle.yaml`. With Jira configured, comments about a story go to its epic's issue: the stories exist only in the factory and aren't created in Jira.
 
 To run the demo again, click **Reset demo** on the Workflows page. It:
 - deletes all workflows and runs;
 - stops the UAT apps and clears the workspaces;
-- re-creates the sample git remote, so feature branches are gone.
+- re-creates the sample git remotes, so feature branches are gone.
 
-Settings, the pack and Jira issues stay as they are. The API equivalent is `POST /api/demo/reset`; `GET /api/demo/reset` shows what it would remove.
+Settings, the team, the pack and Jira issues stay as they are. The API equivalent is `POST /api/demo/reset`; `GET /api/demo/reset` shows what it would remove.
 
 At every step:
 - State is written in three places: the phase artifacts (including `state-update.json`), the Workflow Manager, and a Jira comment when Jira is configured.

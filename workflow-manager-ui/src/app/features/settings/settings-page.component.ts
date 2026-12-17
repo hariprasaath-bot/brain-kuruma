@@ -7,7 +7,6 @@ import { CatalogService } from '../../core/catalog.service';
 import { Settings, SettingsUpdate, TestResult } from '../../core/models';
 import { IconComponent } from '../../shared/icon.component';
 import { ErrorComponent, LoadingComponent } from '../../shared/state-views.component';
-import { McpPreviewComponent } from './mcp-preview.component';
 
 type TestState = { busy: boolean; result: TestResult | null };
 
@@ -31,7 +30,7 @@ function blankForm(): Settings {
 
 @Component({
   selector: 'app-settings-page',
-  imports: [FormsModule, IconComponent, LoadingComponent, ErrorComponent, McpPreviewComponent],
+  imports: [FormsModule, IconComponent, LoadingComponent, ErrorComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './settings-page.component.html',
   styleUrl: './settings-page.component.scss',

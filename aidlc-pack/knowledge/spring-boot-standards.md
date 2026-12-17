@@ -1,7 +1,7 @@
 ---
 id: spring-boot-standards
 title: Spring Boot project standards
-personas: [team-lead, architect, developer, devops, qa]
+personas: [architect, developer, devops, qa]
 ---
 
 # Spring Boot project standards

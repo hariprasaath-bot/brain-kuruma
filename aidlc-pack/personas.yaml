@@ -9,19 +9,19 @@ personas:
     agents: []
     approves: [requirement]
 
-  - id: team-lead
-    name: Team Lead
-    description: Starts the workflow from a Jira id and runs the SME agent
-    color: "#2563eb"
-    agents: [sme]
-    approves: [sme]
-
   - id: architect
     name: Architect
-    description: Designs the solution and the branching strategy
+    description: Starts the workflow from a Jira id, runs the SME analysis and designs the solution
     color: "#0891b2"
-    agents: [architect]
-    approves: [architecture]
+    agents: [sme, architect]
+    approves: [sme, architecture]
+
+  - id: ux-engineer
+    name: UX Engineer
+    description: Designs the screens when a change touches the UI
+    color: "#4f46e5"
+    agents: [ux-designer]
+    approves: [ux]
 
   - id: developer
     name: Developer

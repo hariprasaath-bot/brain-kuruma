@@ -44,6 +44,14 @@ public class WorkflowController {
     public record DecisionRequest(String persona, String comment) {
     }
 
+    public record AssignRequest(String email, String persona) {
+    }
+
+    @PostMapping("/workflows/{key}/assignee")
+    public Workflow assign(@PathVariable String key, @RequestBody AssignRequest body) {
+        return workflows.reassign(key, body.email(), body.persona());
+    }
+
     @GetMapping("/workflows")
     public List<Workflow> list() {
         return workflows.list();
@@ -115,5 +123,40 @@ public class WorkflowController {
             throw ApiException.notFound("No artifact " + path);
         }
         return Map.of("path", path, "content", FileUtil.read(file));
+    }
+
+    /**
+     * An artifact as a file, so an HTML mock renders with its own stylesheet and images. Agents
+     * wrote it, so its CSP allows no scripts, forms or network calls, and only same-origin styles
+     * and images. (No CSP "sandbox": that makes the page's origin opaque and blocks its own CSS.)
+     */
+    @GetMapping("/workflows/{key}/files/{*path}")
+    public org.springframework.http.ResponseEntity<byte[]> file(@PathVariable String key, @PathVariable String path) throws Exception {
+        workflows.get(key);
+        String rel = path.startsWith("/") ? path.substring(1) : path;
+        Path file = FileUtil.safeResolve(workflows.docsDir(key), rel);
+        if (!Files.isRegularFile(file)) {
+            throw ApiException.notFound("No artifact " + rel);
+        }
+        String type = switch (rel.substring(rel.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT)) {
+            case "html", "htm" -> "text/html; charset=utf-8";
+            case "css" -> "text/css; charset=utf-8";
+            case "svg" -> "image/svg+xml";
+            case "png" -> "image/png";
+            case "jpg", "jpeg" -> "image/jpeg";
+            case "gif" -> "image/gif";
+            case "webp" -> "image/webp";
+            case "json" -> "application/json; charset=utf-8";
+            case "md", "txt" -> "text/plain; charset=utf-8";
+            default -> "application/octet-stream";
+        };
+        return org.springframework.http.ResponseEntity.ok()
+                .header("Content-Type", type)
+                .header("Content-Security-Policy",
+                        "default-src 'self' data:; style-src 'self' 'unsafe-inline' data:; img-src 'self' data:; font-src 'self' data:; "
+                                + "script-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'")
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Cache-Control", "no-store")
+                .body(Files.readAllBytes(file));
     }
 }

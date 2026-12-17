@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 import { relativeTime } from '../../core/format';
 import { StoryRef, Workflow } from '../../core/models';
+import { AssigneeChipComponent } from '../../shared/assignee-chip.component';
 import { IconComponent } from '../../shared/icon.component';
 import { LifecycleBarComponent } from '../../shared/lifecycle-bar.component';
 import { PersonaBadgeComponent } from '../../shared/persona-badge.component';
@@ -9,7 +10,7 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
 
 @Component({
   selector: 'app-workflow-card',
-  imports: [RouterLink, IconComponent, LifecycleBarComponent, PersonaBadgeComponent, StatusBadgeComponent],
+  imports: [RouterLink, AssigneeChipComponent, IconComponent, LifecycleBarComponent, PersonaBadgeComponent, StatusBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="card wf" [routerLink]="['/workflows', wf().key]">
@@ -51,7 +52,10 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
 
       <app-lifecycle-bar [phases]="wf().phases" [current]="wf().currentPhase" />
       <div class="foot">
-        <span class="muted">{{ approvedCount() }} / {{ wf().phases.length }} phases approved</span>
+        <span class="muted">{{ approvedCount() }} / {{ realPhases() }} phases approved</span>
+        @if (wf().type !== 'epic' && (wf().assignee || designApproved())) {
+          <app-assignee-chip [assignee]="wf().assignee" />
+        }
         <span class="muted row"><app-icon name="clock" [size]="13" /> {{ updated() }}</span>
       </div>
     </a>
@@ -157,6 +161,8 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
     }
     .foot {
       display: flex;
+      align-items: center;
+      gap: 12px;
       justify-content: space-between;
       font-size: 12px;
       margin-top: -4px;
@@ -172,6 +178,10 @@ export class WorkflowCardComponent {
     return w.phases.find((p) => p.id === w.currentPhase) ?? null;
   });
   protected readonly approvedCount = computed(() => this.wf().phases.filter((p) => p.status === 'approved').length);
+  protected readonly realPhases = computed(() => this.wf().phases.filter((p) => !p.placeholder).length);
+  protected readonly designApproved = computed(() =>
+    this.wf().phases.some((p) => p.id === 'architecture' && p.status === 'approved'),
+  );
   protected readonly updated = computed(() => relativeTime(this.wf().updatedAt, this.now()));
   protected readonly storiesDone = computed(() => (this.wf().storyRefs ?? []).filter((s) => s.status === 'completed').length);
 

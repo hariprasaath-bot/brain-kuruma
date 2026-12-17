@@ -146,7 +146,7 @@ public class SimulatorAdapter extends CliHarnessAdapter {
                 "name", r.get("name"), "url", r.get("url"), "defaultBranch", r.getOrDefault("defaultBranch", "main"),
                 "reason", "Owns: " + r.getOrDefault("owns", "matching area"))).toList())));
         writeState(ctx, Map.of("repos", repoState, "summary", "Selected " + repoState.size() + " repo(s) and wrote SME level steps"));
-        say(ctx, "SME level steps are ready for the Team Lead's review.");
+        say(ctx, "SME level steps are ready for the Architect's review.");
     }
 
     // ---- Architect ----------------------------------------------------------------------------------
