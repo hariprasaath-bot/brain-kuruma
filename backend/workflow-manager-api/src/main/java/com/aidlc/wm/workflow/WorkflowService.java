@@ -63,8 +63,16 @@ public class WorkflowService {
                 wf.requirement = wf.requirement.substring(0, 400) + " …";
             }
             fillStoryRefs(wf);
+            syncPhaseFlags(wf);
         }
         return all;
+    }
+
+    /** Phase flags follow the pack, so workflows saved before a flag existed pick it up. */
+    private void syncPhaseFlags(Workflow wf) {
+        for (PhaseState ps : wf.phases) {
+            packs.pack().phase(ps.id).ifPresent(p -> ps.manualApproval = p.manualApproval());
+        }
     }
 
     public Workflow get(String key) {
@@ -73,6 +81,7 @@ public class WorkflowService {
             throw ApiException.notFound("No workflow " + key);
         }
         fillStoryRefs(wf);
+        syncPhaseFlags(wf);
         return wf;
     }
 
@@ -253,9 +262,39 @@ public class WorkflowService {
         };
     }
 
-    public synchronized Workflow approve(String key, String phaseId, String persona, String comment) {
+    /**
+     * Approves a {@code manualApproval} phase without running its agent: for UAT, QA or a release
+     * done outside the factory. Only the phase's approver can, and only while the phase is open.
+     */
+    public synchronized Workflow approveWithoutRun(String key, String phaseId, String persona, String comment) {
         Workflow wf = get(key);
         PhaseState ps = phase(wf, phaseId);
+        if (!ps.manualApproval) {
+            throw ApiException.badRequest(ps.title + " must be run by its agent; it cannot be approved without a run.");
+        }
+        checkApprover(ps, persona);
+        if (!List.of(PhaseState.READY, PhaseState.FAILED, PhaseState.CHANGES_REQUESTED, PhaseState.AWAITING_APPROVAL)
+                .contains(ps.status)) {
+            throw ApiException.conflict(PhaseState.APPROVED.equals(ps.status) ? ps.title + " is already approved."
+                    : ps.title + " is " + ps.status.replace('_', ' ') + "; it can be approved once it is open.");
+        }
+        String note = comment == null || comment.isBlank() ? null : comment.trim();
+        if (!PhaseState.AWAITING_APPROVAL.equals(ps.status)) {
+            ps.status = PhaseState.AWAITING_APPROVAL;
+            ps.completedAt = now();
+            ps.summary = "Approved without running the agent" + (note == null ? "" : ": " + note);
+            history(wf, persona, "approved_without_run", phaseId, ps.title + " approved without running the agent");
+        }
+        return approve(wf, ps, persona, note == null ? "Approved without running the agent" : note);
+    }
+
+    public synchronized Workflow approve(String key, String phaseId, String persona, String comment) {
+        Workflow wf = get(key);
+        return approve(wf, phase(wf, phaseId), persona, comment);
+    }
+
+    private Workflow approve(Workflow wf, PhaseState ps, String persona, String comment) {
+        String phaseId = ps.id;
         checkApprover(ps, persona);
         if (!PhaseState.AWAITING_APPROVAL.equals(ps.status)) {
             throw ApiException.conflict(notAwaiting(ps));
@@ -290,36 +329,64 @@ public class WorkflowService {
             assign(wf, openLoad(), "auto");
         }
 
+        boolean wasCompleted = Workflow.COMPLETED.equals(wf.status);
         int index = wf.phases.indexOf(ps);
         PhaseState next = index + 1 < wf.phases.size() ? wf.phases.get(index + 1) : null;
-        if (next == null || next.agents.isEmpty()) {
-            if (next != null) {
-                next.status = PhaseState.APPROVED;
-                next.completedAt = now();
-                next.approvedBy = persona;
-                next.approvedAt = next.completedAt;
-                next.summary = "Ready to deploy to production";
-                wf.currentPhase = next.id;
-            }
+        PhaseState last = ps;
+        // An agentless gate nobody approves by hand (no manualApproval) passes on its own.
+        if (next != null && next.agents.isEmpty() && !next.placeholder && !next.manualApproval) {
+            next.status = PhaseState.APPROVED;
+            next.completedAt = now();
+            next.approvedBy = persona;
+            next.approvedAt = next.completedAt;
+            next.summary = "Ready to deploy to production";
+            wf.currentPhase = next.id;
+            last = next;
+            int i = wf.phases.indexOf(next);
+            next = i + 1 < wf.phases.size() ? wf.phases.get(i + 1) : null;
+        }
+        boolean nowReady = !wasCompleted && onlyPlaceholdersAfter(wf, wf.phases.indexOf(last));
+        if (nowReady) {
             wf.status = Workflow.COMPLETED;
-            history(wf, persona, "completed", next == null ? phaseId : next.id, "Story is ready to deploy");
-            if (wf.parentKey != null) {
-                touch(wf);
-                storyCompleted(wf, persona);
-            }
-        } else {
+            wf.currentPhase = last.id;
+            history(wf, persona, "completed", last.id, "Story is ready to deploy");
+        }
+        // Open the next phase, unless it is a placeholder nobody can act on.
+        PhaseState opened = null;
+        if (next != null && (!next.placeholder || next.manualApproval)) {
             if (PhaseState.LOCKED.equals(next.status)) {
                 next.status = PhaseState.READY;
             }
             wf.currentPhase = next.id;
+            opened = next;
             history(wf, persona, "opened", next.id, next.title + " is ready for " + next.persona);
         }
+        String outcome;
+        if (ps.placeholder) {
+            outcome = ". " + ps.title + " confirmed.";
+        } else if (nowReady) {
+            outcome = ". The story is ready to deploy." + (opened == null ? "" : " Next: " + opened.title + ".");
+        } else {
+            outcome = opened == null ? "." : ". Next: " + opened.title + ".";
+        }
         comment(wf, "[AIDLC] " + ps.title + " approved by " + persona
-                + (comment == null || comment.isBlank() ? "" : ": " + comment)
-                + (Workflow.COMPLETED.equals(wf.status) ? ". The story is ready to deploy." : ". Next: " + next.title + "."));
+                + (comment == null || comment.isBlank() ? "" : ": " + comment) + outcome);
         writeStateFile(wf);
         touch(wf);
+        if (nowReady && wf.parentKey != null) {
+            storyCompleted(wf, persona);
+        }
         return wf;
+    }
+
+    /** True when every phase after {@code index} is a placeholder (or there is none). */
+    private static boolean onlyPlaceholdersAfter(Workflow wf, int index) {
+        for (int i = index + 1; i < wf.phases.size(); i++) {
+            if (!wf.phases.get(i).placeholder) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public synchronized Workflow requestChanges(String key, String phaseId, String persona, String comment) {
@@ -750,6 +817,7 @@ public class WorkflowService {
         ps.approver = phase.approver();
         ps.agents = new ArrayList<>(phase.agents() == null ? List.of() : phase.agents());
         ps.placeholder = phase.placeholder();
+        ps.manualApproval = phase.manualApproval();
         if (phase.placeholder()) {
             ps.summary = phase.description();
         }

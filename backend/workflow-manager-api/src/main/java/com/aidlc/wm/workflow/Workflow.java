@@ -104,6 +104,8 @@ public class Workflow {
         public List<String> agents = new ArrayList<>();
         /** Shown in the lifecycle but cannot run yet (e.g. production deploy). */
         public boolean placeholder;
+        /** The approver may approve without running the agent (lifecycle.yaml manualApproval). */
+        public boolean manualApproval;
         public String status = LOCKED;
         public String startedAt;
         public String completedAt;

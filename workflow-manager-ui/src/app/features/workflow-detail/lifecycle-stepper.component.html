@@ -16,21 +16,21 @@
             [class.running]="p.status === 'running'"
             [class.placeholder]="p.placeholder"
             [attr.aria-current]="p.id === selectedId() ? 'step' : null"
-            [attr.title]="p.title + ' — ' + (p.placeholder ? 'Coming later' : meta(p.status).label)"
+            [attr.title]="p.title + ' — ' + (p.placeholder && p.status === 'locked' ? 'Coming later' : meta(p.status).label)"
             (click)="phaseSelect.emit(p.id)"
           >
             <span class="track">
               <span class="line left" [class.hidden]="p.index === 0" [class.done]="prevApproved(p)"></span>
               <span class="line right" [class.hidden]="p.index === lastIndex()" [class.done]="p.status === 'approved'"></span>
               <span class="dot">
-                <app-icon [name]="p.placeholder ? 'rocket' : meta(p.status).icon" [size]="16" [stroke]="2.2" />
+                <app-icon [name]="p.placeholder && p.status === 'locked' ? 'rocket' : meta(p.status).icon" [size]="16" [stroke]="2.2" />
               </span>
               @if (p.persona) {
                 <span class="owner"><app-persona-badge [personaId]="p.persona" [size]="18" /></span>
               }
             </span>
             <span class="title">{{ p.title }}</span>
-            <span class="status">{{ p.placeholder ? 'Coming later' : meta(p.status).label }}</span>
+            <span class="status">{{ p.placeholder && p.status === 'locked' ? 'Coming later' : meta(p.status).label }}</span>
             @if (p.id === currentId()) {
               <span class="current-tag">current</span>
             }

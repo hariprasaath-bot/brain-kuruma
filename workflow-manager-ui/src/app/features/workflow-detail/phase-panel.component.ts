@@ -9,12 +9,13 @@ import { MarkdownViewerComponent } from '../../shared/markdown-viewer.component'
 import { PersonaBadgeComponent } from '../../shared/persona-badge.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { AgentComposerComponent } from './agent-composer.component';
+import { ManualApprovalComponent } from './manual-approval.component';
 import { PhaseView, WorkflowDetailStore } from './workflow-detail.store';
 
 /** Details + actions for the selected phase: agents, composer, ownership hints, feedback. */
 @Component({
   selector: 'app-phase-panel',
-  imports: [IconComponent, PersonaBadgeComponent, StatusBadgeComponent, MarkdownViewerComponent, AgentComposerComponent],
+  imports: [IconComponent, PersonaBadgeComponent, StatusBadgeComponent, MarkdownViewerComponent, AgentComposerComponent, ManualApprovalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './phase-panel.component.html',
   styleUrl: './phase-panel.component.scss',
@@ -41,6 +42,10 @@ export class PhasePanelComponent {
   /** An epic's last phase: it tracks the stories instead of running an agent. */
   protected readonly isStories = computed(() => this.phase().id === 'stories');
   protected readonly isPlaceholder = computed(() => !!this.phase().placeholder);
+  /** Open and approvable without a run (lifecycle manualApproval). */
+  protected readonly canApproveManually = computed(
+    () => !!this.phase().manualApproval && RUNNABLE.includes(this.phase().status),
+  );
   protected readonly storyReady = computed(() => this.workflow().status === 'completed');
 
   protected summaryOf(phaseId: string): string | null {

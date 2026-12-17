@@ -18,6 +18,9 @@ epic:
 # earlier agent set that fact to true in its state-update.json (the SME sets
 # uiChange), right after the phase before it is approved.
 # `placeholder: true` shows a phase that cannot run yet.
+# `manualApproval: true` lets the phase's approver approve it without running its
+# agent (for example when UAT, QA or the release were done outside the factory).
+# A story is "ready to deploy" once every phase after the approved one is a placeholder.
 phases:
   - id: requirement
     title: Requirement
@@ -90,6 +93,7 @@ phases:
     approver: devops
     agents: [deployer]
     outputs: [deployment.md]
+    manualApproval: true
     description: Build the jar from the branch and start it locally as the UAT environment.
 
   - id: qa-verify
@@ -99,6 +103,7 @@ phases:
     approver: qa
     agents: [qa]
     outputs: [qa-report.md]
+    manualApproval: true
     description: Check the deployed endpoints and the test coverage report. Functional UI tests are bypassed in this POC.
 
   - id: ready
@@ -108,7 +113,8 @@ phases:
     approver: devops
     agents: []
     outputs: []
-    description: Every gate passed. The change can go to production.
+    manualApproval: true
+    description: Every gate passed. DevOps confirms the change can go to production.
 
   - id: prod-deploy
     title: Production deploy
@@ -118,4 +124,5 @@ phases:
     agents: []
     outputs: []
     placeholder: true
-    description: Placeholder. Releasing to production is not automated yet.
+    manualApproval: true
+    description: Placeholder. Releasing to production is not automated yet; DevOps confirms here once it is done outside the factory.

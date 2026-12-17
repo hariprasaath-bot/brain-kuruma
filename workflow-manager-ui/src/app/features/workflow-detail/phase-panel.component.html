@@ -6,7 +6,7 @@
       </div>
       <h2>{{ phase().title }}</h2>
     </div>
-    @if (phase().placeholder) {
+    @if (phase().placeholder && phase().status === 'locked') {
       <span class="pill tone-slate"><app-icon name="clock" [size]="12" /> Coming later</span>
     } @else {
       <app-status-badge [status]="phase().status" />
@@ -142,12 +142,25 @@
             </ol>
           </div>
 
-          <div class="prod-foot">
-            <button class="btn btn-primary" type="button" disabled title="Not available yet">
-              <app-icon name="rocket" [size]="15" /> Deploy to production
-            </button>
-            <span class="muted small">Not available yet. Production deploys are done outside the factory for now.</span>
-          </div>
+          @if (phase().status === 'approved') {
+            <div class="callout callout-green">
+              <app-icon name="check" [size]="16" />
+              <span>
+                Production deploy confirmed by <strong>{{ personas.name(phase().approvedBy) }}</strong>
+                @if (phase().approvedAt) { {{ relativeTime(phase().approvedAt) }} }@if (phase().summary) { · {{ phase().summary }} }
+              </span>
+            </div>
+          } @else {
+            <div class="prod-foot">
+              <button class="btn btn-primary" type="button" disabled title="Not available yet">
+                <app-icon name="rocket" [size]="15" /> Deploy to production
+              </button>
+              <span class="muted small">Not available yet. Production deploys are done outside the factory for now.</span>
+            </div>
+            @if (canApproveManually()) {
+              <app-manual-approval [phase]="phase()" />
+            }
+          }
         </div>
       } @else if (isStories()) {
         @if (phase().status === 'locked') {
@@ -173,8 +186,18 @@
         @if (phase().status === 'locked') {
           <div class="callout callout-slate">
             <app-icon name="lock" [size]="16" />
-            <span>The story becomes <strong>ready to deploy</strong> once QA approves the verification phase.</span>
+            <span>
+              This opens once QA approves the verification phase.
+              @if (phase().manualApproval) { {{ approverName() }} then confirms the story is <strong>ready to deploy</strong>. }
+              @else { The story is then <strong>ready to deploy</strong>. }
+            </span>
           </div>
+        } @else if (canApproveManually()) {
+          <div class="callout callout-amber">
+            <app-icon name="eye" [size]="16" />
+            <span>Every earlier phase of {{ workflow().key }} is approved. {{ approverName() }} confirms it can go to production.</span>
+          </div>
+          <app-manual-approval [phase]="phase()" />
         } @else {
           <div class="done">
             <span class="done-ico"><app-icon name="check" [size]="22" [stroke]="2.4" /></span>
@@ -268,6 +291,10 @@
               }
             </div>
           }
+        }
+        <!-- When the owner also approves, the owner hint above already offers to switch persona. -->
+        @if (canApproveManually() && (isOwner() || phase().approver !== phase().persona)) {
+          <app-manual-approval [phase]="phase()" />
         }
       }
     </div>

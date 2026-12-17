@@ -80,7 +80,8 @@ public final class Pack {
             for (JsonNode node : lifecycle.path("phases")) {
                 phases.add(new Phase(text(node, "id"), text(node, "title"), text(node, "group"), text(node, "persona"),
                         text(node, "approver"), strings(node.path("agents")), strings(node.path("outputs")),
-                        text(node, "description"), text(node, "when"), node.path("placeholder").asBoolean(false)));
+                        text(node, "description"), text(node, "when"), node.path("placeholder").asBoolean(false),
+                        node.path("manualApproval").asBoolean(false)));
             }
             EpicFlow epic = EpicFlow.defaults();
             JsonNode epicNode = lifecycle.path("epic");

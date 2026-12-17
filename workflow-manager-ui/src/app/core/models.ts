@@ -90,6 +90,8 @@ export interface WorkflowPhase {
   agents: string[];
   /** Shown in the lifecycle but cannot run yet (production deploy). */
   placeholder?: boolean;
+  /** The approver may approve without running the agent. */
+  manualApproval?: boolean;
   status: PhaseStatus;
   /** One line from the agent's state update (or the factory, for epic and story bookkeeping). */
   summary?: string | null;

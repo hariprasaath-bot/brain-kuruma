@@ -91,6 +91,7 @@ An **epic** gets only the phases in `lifecycle.yaml → epic.phases` (requiremen
 Returns `Run` (status `running`). 409 if the phase is not `ready | changes_requested | failed` or a run is active.
 
 `POST /api/workflows/{key}/phases/{phaseId}/approve` body `{ "persona": "architect", "comment": "optional" }` → `Workflow`
+`POST /api/workflows/{key}/phases/{phaseId}/approve-without-run` body `{ "persona": "devops", "comment": "optional note" }` → `Workflow`. Only for phases with `manualApproval: true` in lifecycle.yaml (UAT deploy, QA verify, Ready to deploy, Production deploy), by the phase's approver, while the phase is open (`ready`, `failed`, `changes_requested` or `awaiting_approval`). 400 for other phases, 403 for another persona, 409 when the phase is locked, running or already approved.
 `POST /api/workflows/{key}/phases/{phaseId}/request-changes` body `{ "persona": "...", "comment": "required" }` → `Workflow`
 
 Within `dev-plan`, `dev-build`, `dev-review` each phase has one agent (planner, builder, reviewer).

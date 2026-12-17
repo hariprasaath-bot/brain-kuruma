@@ -8,7 +8,8 @@ requirement → SME → [UX design] → architecture → dev plan → dev build 
 ```
 
 - **UX design** is added only when the SME agent reports a UI change (`uiChange: true`).
-- **Production deploy** is a placeholder screen: it shows what a release would contain, and can't run yet.
+- **Production deploy** is a placeholder screen: it shows what a release would contain, and can't run yet. DevOps can confirm a production deploy done outside the factory.
+- **Approve without running the agent:** UAT deploy, QA verify, Ready to deploy and Production deploy (`manualApproval: true` in `lifecycle.yaml`) can be approved by their approver without a run, with an optional note, for work done outside the factory. It is recorded in the history and the Jira comment.
 - When the design is approved, each story is **assigned to a developer** from the Team page.
 
 | Part | What it is |
@@ -77,8 +78,8 @@ cd workflow-manager-ui; npm install; npm start
    - **Build** creates the branch, commits and pushes, then writes `build-report.md`.
    - **Review** pulls the branch and writes `review.md`.
 6. **Persona: DevOps.** The deploy agent builds the jar. The Factory CLI starts it on a free port, waits for `/actuator/health` and records the UAT URL in `deployment.md`.
-7. **Persona: QA.** The QA agent checks UAT health and the JaCoCo line coverage (70% threshold). Functional tests are bypassed in this POC. Approving moves the story to **Ready to deploy**.
-8. **Production deploy** is a placeholder: its screen lists the release branch, UAT and QA results and the planned release steps, with the deploy button disabled.
+7. **Persona: QA.** The QA agent checks UAT health and the JaCoCo line coverage (70% threshold). Functional tests are bypassed in this POC. Approving moves the story to **Ready to deploy**, where DevOps confirms it can go to production. UAT deploy and QA verify can also be approved without running their agent.
+8. **Production deploy** is a placeholder: its screen lists the release branch, UAT and QA results and the planned release steps, with the deploy button disabled. Once the release is done outside the factory, DevOps confirms it here.
 
 ### Epics
 

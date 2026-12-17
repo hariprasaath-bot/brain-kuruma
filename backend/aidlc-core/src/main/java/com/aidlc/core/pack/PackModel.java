@@ -17,10 +17,11 @@ public final class PackModel {
      * One lifecycle phase. {@code when} names a workflow fact (e.g. uiChange, set by an earlier
      * agent's state update): the phase is added to a workflow only when that fact is true, right
      * after the phase before it is approved. A {@code placeholder} phase is shown but never runs.
+     * A {@code manualApproval} phase may be approved by its approver without running its agent.
      */
     public record Phase(String id, String title, String group, String persona, String approver,
                        List<String> agents, List<String> outputs, String description, String when,
-                       boolean placeholder) {
+                       boolean placeholder, boolean manualApproval) {
         public boolean conditional() {
             return when != null && !when.isBlank();
         }

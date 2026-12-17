@@ -85,6 +85,11 @@ public class WorkflowController {
         return workflows.approve(key, phaseId, body.persona(), body.comment());
     }
 
+    @PostMapping("/workflows/{key}/phases/{phaseId}/approve-without-run")
+    public Workflow approveWithoutRun(@PathVariable String key, @PathVariable String phaseId, @RequestBody DecisionRequest body) {
+        return workflows.approveWithoutRun(key, phaseId, body.persona(), body.comment());
+    }
+
     @PostMapping("/workflows/{key}/phases/{phaseId}/request-changes")
     public Workflow requestChanges(@PathVariable String key, @PathVariable String phaseId, @RequestBody DecisionRequest body) {
         return workflows.requestChanges(key, phaseId, body.persona(), body.comment());

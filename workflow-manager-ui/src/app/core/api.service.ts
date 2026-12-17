@@ -92,6 +92,9 @@ export class ApiService {
   approve(key: string, phaseId: string, body: ApprovalRequest): Observable<Workflow> {
     return this.http.post<Workflow>(`${API_BASE}/workflows/${enc(key)}/phases/${enc(phaseId)}/approve`, body);
   }
+  approveWithoutRun(key: string, phaseId: string, body: ApprovalRequest): Observable<Workflow> {
+    return this.http.post<Workflow>(`${API_BASE}/workflows/${enc(key)}/phases/${enc(phaseId)}/approve-without-run`, body);
+  }
   requestChanges(key: string, phaseId: string, body: Required<ApprovalRequest>): Observable<Workflow> {
     return this.http.post<Workflow>(
       `${API_BASE}/workflows/${enc(key)}/phases/${enc(phaseId)}/request-changes`,

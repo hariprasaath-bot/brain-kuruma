@@ -166,6 +166,12 @@ export class WorkflowDetailStore {
       .pipe(tap((wf) => this.afterDecision(wf)));
   }
 
+  approveWithoutRun(phaseId: string, persona: string, comment?: string): Observable<Workflow> {
+    return this.api
+      .approveWithoutRun(this.key(), phaseId, { persona, ...(comment ? { comment } : {}) })
+      .pipe(tap((wf) => this.afterDecision(wf)));
+  }
+
   requestChanges(phaseId: string, persona: string, comment: string): Observable<Workflow> {
     return this.api
       .requestChanges(this.key(), phaseId, { persona, comment })
