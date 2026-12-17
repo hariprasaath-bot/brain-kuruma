@@ -1,0 +1,52 @@
+# Monitoring: which applications are watched, and when the monitoring agent opens an incident.
+#
+# Every repository in knowledge/repos.yaml is shown on the Monitoring page (list one in
+# `exclude` to hide it). Telemetry is SIMULATED in this POC: each app gets a steady baseline,
+# and "Simulate a problem" on the Monitoring page injects a fault. The rules below are real:
+# the monitoring agent checks them every tick, opens an incident, triages it and proposes a
+# Jira story. Later, the same rules can read Prometheus, Dynatrace or Splunk instead.
+environment: production
+tickSeconds: 5
+windowPoints: 60          # history kept per app: 60 x 5 s = 5 minutes
+agent: monitor            # agents/monitor.md
+exclude: []
+
+# A rule fires when `metric` is above `above` for `forPoints` checks in a row.
+# Metrics: errorRate (% of requests answered 5xx), memoryPct, cpuPct, p95Ms, down (1 when the
+# health check fails).
+rules:
+  - id: http-5xx
+    title: High rate of 5xx responses
+    metric: errorRate
+    above: 5
+    unit: "%"
+    forPoints: 3
+    severity: critical
+  - id: memory
+    title: Memory usage is high
+    metric: memoryPct
+    above: 85
+    unit: "%"
+    forPoints: 3
+    severity: serious
+  - id: cpu
+    title: CPU usage is high
+    metric: cpuPct
+    above: 85
+    unit: "%"
+    forPoints: 3
+    severity: serious
+  - id: latency
+    title: Responses are slow
+    metric: p95Ms
+    above: 1500
+    unit: ms
+    forPoints: 3
+    severity: serious
+  - id: health
+    title: Health check is failing
+    metric: down
+    above: 0
+    unit: ""
+    forPoints: 2
+    severity: critical

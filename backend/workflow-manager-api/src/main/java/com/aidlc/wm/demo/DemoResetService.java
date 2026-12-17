@@ -2,6 +2,7 @@ package com.aidlc.wm.demo;
 
 import com.aidlc.core.FileUtil;
 import com.aidlc.wm.config.AppPaths;
+import com.aidlc.wm.monitoring.MonitoringService;
 import com.aidlc.wm.run.RunService;
 import com.aidlc.wm.settings.SettingsService;
 import org.slf4j.Logger;
@@ -31,11 +32,13 @@ public class DemoResetService {
     private final AppPaths paths;
     private final RunService runs;
     private final SettingsService settings;
+    private final MonitoringService monitoring;
 
-    public DemoResetService(AppPaths paths, RunService runs, SettingsService settings) {
+    public DemoResetService(AppPaths paths, RunService runs, SettingsService settings, MonitoringService monitoring) {
         this.paths = paths;
         this.runs = runs;
         this.settings = settings;
+        this.monitoring = monitoring;
     }
 
     /** What a reset would remove. */
@@ -86,6 +89,7 @@ public class DemoResetService {
         result.put("runsCancelled", cancelled);
         result.put("uatStopped", stopped);
         result.put("remotesReset", remotes);
+        result.put("incidentsRemoved", monitoring.reset());
         result.put("errors", errors);
         log.info("Demo reset: {}", result);
         return result;

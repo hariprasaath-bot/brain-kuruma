@@ -1,0 +1,266 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Monitoring</h1>
+      <p>
+        Health, traffic and resources of the applications in <code>knowledge/repos.yaml</code>. When a rule fires, the
+        monitoring agent opens an incident, triages it and proposes a Jira story.
+      </p>
+    </div>
+    @if (data(); as d) {
+      <div class="row">
+        <span class="pill tone-amber" title="No real metrics are read yet: use Simulate a problem to see the agent work">
+          <app-icon name="info" [size]="13" /> Simulated telemetry
+        </span>
+        <span class="pill tone-slate"><app-icon name="server" [size]="13" /> {{ d.environment }}</span>
+      </div>
+    }
+  </div>
+
+  @if (loadError() && !data()) {
+    <app-error [message]="loadError() ?? ''" (retry)="refresh()" />
+  } @else if (!data()) {
+    <app-loading label="Loading monitoring…" />
+  } @else {
+    @let d = data()!;
+
+    <!-- The monitoring agent -->
+    <section class="card agent" [class.busy]="d.agent.status === 'triaging'">
+      <div class="agent-id">
+        <span class="agent-ic"><app-icon name="activity" [size]="20" /></span>
+        <div>
+          <div class="agent-name">
+            {{ d.agent.name }}
+            <app-persona-badge [personaId]="d.agent.persona" [size]="18" [showName]="true" />
+          </div>
+          <div class="agent-status">
+            @if (d.agent.status === 'triaging') {
+              <app-icon name="spinner" [size]="13" /> Triaging {{ d.agent.triaging.join(', ') }}
+            } @else {
+              <span class="live"></span> Watching {{ d.agent.appsWatched }} apps
+            }
+            <span class="faint">· checks every {{ d.tickSeconds }} s · last check {{ ago(d.agent.lastCheckAt) }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="rules">
+        <span class="rules-label">Opens an incident when</span>
+        @for (r of rules(); track r.id) {
+          <span class="chip" [title]="r.title + ', for ' + r.forPoints + ' checks in a row (' + r.severity + ')'">{{ ruleText(r) }}</span>
+        }
+      </div>
+      @if (needsDecision()) {
+        <div class="decide">
+          <app-icon name="alert" [size]="14" /> {{ needsDecision() }} incident{{ needsDecision() > 1 ? 's' : '' }} waiting for your decision
+        </div>
+      }
+    </section>
+
+    <!-- Applications -->
+    <div class="apps">
+      @for (a of apps(); track a.name) {
+        <button type="button" class="card app" [class.active]="a.name === selected()?.name" [class]="'h-' + a.health" (click)="select(a.name)">
+          <div class="app-top">
+            <div class="app-name">
+              <app-icon [name]="a.kind === 'ui' ? 'layout' : 'server'" [size]="15" />
+              <span>{{ a.name }}</span>
+            </div>
+            <span class="pill pill-sm" [class]="healthTone(a.health)">
+              <app-icon [name]="healthIcon(a.health)" [size]="11" /> {{ healthText(a.health) }}
+            </span>
+          </div>
+          <div class="app-meta">
+            <span class="tag">{{ a.kind === 'ui' ? 'UI' : 'Service' }}</span>
+            <span>{{ a.stack }}</span>
+            <span>· {{ a.instancesUp }}/{{ a.instances }} instances</span>
+          </div>
+          @if (a.now; as n) {
+            <div class="kpis">
+              <div class="kpi">
+                <span class="k">Requests</span>
+                <span class="v">{{ n.rpm.toLocaleString() }}<small>/min</small></span>
+                <svg class="spark" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true">
+                  <path [attr.d]="spark(a.series.rpm)" />
+                </svg>
+              </div>
+              <div class="kpi" [class.bad]="n.errorRate > 5">
+                <span class="k">5xx</span><span class="v">{{ n.errorRate.toFixed(1) }}<small>%</small></span>
+              </div>
+              <div class="kpi" [class.bad]="n.p95Ms > 1500">
+                <span class="k">p95</span><span class="v">{{ latency(n.p95Ms) }}</span>
+              </div>
+              <div class="kpi" [class.bad]="n.cpuPct > 85">
+                <span class="k">CPU</span><span class="v">{{ n.cpuPct.toFixed(0) }}<small>%</small></span>
+              </div>
+              <div class="kpi" [class.bad]="n.memoryPct > 85">
+                <span class="k">Memory</span><span class="v">{{ n.memoryPct.toFixed(0) }}<small>%</small></span>
+              </div>
+            </div>
+          }
+          <div class="app-foot">
+            <span class="mono">{{ a.healthCheck.path }}</span>
+            <span [class.bad-text]="a.healthCheck.code >= 500">{{ a.healthCheck.code }} · {{ a.healthCheck.ms }} ms</span>
+            @if (a.openIncidents.length) {
+              <span class="grow"></span>
+              <span class="pill pill-sm tone-red"><app-icon name="alert" [size]="11" /> {{ a.openIncidents.join(', ') }}</span>
+            }
+            @if (a.fault) {
+              <span class="pill pill-sm tone-amber" title="A simulated problem is running">
+                <app-icon name="bug" [size]="11" /> {{ faultLabel[a.fault] }}
+              </span>
+            }
+          </div>
+        </button>
+      } @empty {
+        <div class="card empty-apps">No repositories in <code>knowledge/repos.yaml</code>. Add your applications there to monitor them.</div>
+      }
+    </div>
+
+    <div class="main">
+      <!-- Selected application -->
+      @if (selected(); as a) {
+        <section class="card detail">
+          <div class="detail-head">
+            <div>
+              <h2>{{ a.name }}</h2>
+              <p class="muted">{{ a.notes || a.stack }}</p>
+            </div>
+            <div class="sim">
+              @if (a.fault) {
+                <span class="sim-on"><app-icon name="bug" [size]="14" /> Simulating: {{ faultLabel[a.fault] }}</span>
+                <button class="btn btn-secondary btn-sm" type="button" (click)="simulate(a, null)" [disabled]="faultBusy()">
+                  <app-icon name="stop" [size]="13" /> Stop
+                </button>
+              } @else {
+                <select class="select sim-select" [(ngModel)]="faultChoice" aria-label="Problem to simulate">
+                  @for (f of d.faults; track f) {
+                    <option [value]="f">{{ faultLabel[f] || f }}</option>
+                  }
+                </select>
+                <button class="btn btn-secondary btn-sm" type="button" (click)="simulate(a, faultChoice)" [disabled]="faultBusy()">
+                  <app-icon name="bug" [size]="13" /> Simulate a problem
+                </button>
+              }
+            </div>
+          </div>
+          @if (faultError()) {
+            <div class="callout callout-red"><app-icon name="alert" [size]="14" /> {{ faultError() }}</div>
+          }
+
+          <div class="tabs">
+            <button type="button" [class.active]="tab() === 'metrics'" (click)="tab.set('metrics')"><app-icon name="activity" [size]="14" /> Metrics</button>
+            <button type="button" [class.active]="tab() === 'codes'" (click)="tab.set('codes')"><app-icon name="gauge" [size]="14" /> HTTP status codes</button>
+            <button type="button" [class.active]="tab() === 'logs'" (click)="tab.set('logs')"><app-icon name="terminal" [size]="14" /> Logs</button>
+          </div>
+
+          @switch (tab()) {
+            @case ('metrics') {
+              <div class="charts">
+                <app-metric-chart class="wide" title="Requests per minute" unit="/min" [values]="a.series.rpm" [times]="a.series.t" />
+                <app-metric-chart title="5xx error rate" unit="%" [threshold]="5" [values]="a.series.errorRate" [times]="a.series.t" />
+                <app-metric-chart title="p95 latency" unit="ms" [threshold]="1500" [values]="a.series.p95Ms" [times]="a.series.t" />
+                <app-metric-chart title="CPU" unit="%" [max]="100" [threshold]="85" [values]="a.series.cpuPct" [times]="a.series.t" />
+                <app-metric-chart title="Memory (heap / container)" unit="%" [max]="100" [threshold]="85" [values]="a.series.memoryPct" [times]="a.series.t" />
+              </div>
+              <p class="faint note">Last 5 minutes. Dashed red lines are the alert thresholds from <code>monitoring.yaml</code>.</p>
+            }
+            @case ('codes') {
+              <div class="classbar" role="img" aria-label="Responses by status class">
+                @for (c of classBars(); track c.cls) {
+                  @if (c.share > 0) {
+                    <span [style.flex-grow]="c.share" [style.background]="c.color" [title]="c.label + ': ' + c.count.toLocaleString()"></span>
+                  }
+                }
+              </div>
+              <div class="legend">
+                @for (c of classBars(); track c.cls) {
+                  <span><i [style.background]="c.color"></i> {{ c.label }} <strong>{{ c.share.toFixed(1) }}%</strong></span>
+                }
+              </div>
+              <table class="codes">
+                <thead>
+                  <tr><th>Code</th><th>Meaning</th><th class="num">Responses (5 min)</th><th class="num">Share</th></tr>
+                </thead>
+                <tbody>
+                  @for (r of codeRows(); track r.code) {
+                    <tr [class.err]="r.code >= 500">
+                      <td class="mono">{{ r.code }}</td>
+                      <td>{{ r.text }}</td>
+                      <td class="num">{{ r.count.toLocaleString() }}</td>
+                      <td class="num">{{ r.share.toFixed(1) }}%</td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="4" class="muted">Loading…</td></tr>
+                  }
+                </tbody>
+              </table>
+            }
+            @case ('logs') {
+              <div class="logbox" #logBox>
+                @for (l of a.logs ?? []; track $index) {
+                  <div class="logline" [class]="'lv-' + l.level">
+                    <span class="lt">{{ clock(l.t) }}</span><span class="ll">{{ l.level }}</span><span class="lx">{{ l.text }}</span>
+                  </div>
+                }
+              </div>
+              <p class="faint note">Simulated log tail: the last 200 lines.</p>
+            }
+          }
+        </section>
+      }
+
+      <!-- Incidents and the agent's activity -->
+      <aside class="side">
+        <section class="card">
+          <div class="card-header"><h3><app-icon name="alert" [size]="15" /> Incidents</h3></div>
+          <div class="incidents">
+            @for (i of incidents(); track i.id) {
+              <button type="button" class="incident" (click)="openIncidentId.set(i.id)">
+                <div class="inc-top">
+                  <span class="mono inc-id">{{ i.id }}</span>
+                  <span class="pill pill-sm" [class]="sevTone(i.severity)">{{ i.severity }}</span>
+                  <span class="grow"></span>
+                  @if (i.firing) {
+                    <span class="beat" title="Still firing"></span>
+                  }
+                  <span class="pill pill-sm" [class]="statusTone(i.status)">
+                    @if (i.status === 'triaging') {
+                      <app-icon name="spinner" [size]="11" />
+                    }
+                    {{ statusLabel(i.status) }}
+                  </span>
+                </div>
+                <div class="inc-title">{{ i.title }}</div>
+                <div class="inc-meta">{{ i.app }} · {{ ago(i.openedAt) }}{{ i.storyKey ? ' · story ' + i.storyKey : '' }}</div>
+              </button>
+            } @empty {
+              <div class="none">
+                <app-icon name="check" [size]="16" />
+                <div>No incidents. Pick an app and use <strong>Simulate a problem</strong> to see the agent at work.</div>
+              </div>
+            }
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header"><h3><app-icon name="sparkle" [size]="15" /> Agent activity</h3></div>
+          <ol class="events">
+            @for (e of d.agent.events; track e.at + e.text) {
+              <li [class]="'ev-' + e.kind">
+                <app-icon [name]="eventIcon(e.kind)" [size]="13" />
+                <div>
+                  <p>{{ e.text }}</p>
+                  <span class="faint">{{ ago(e.at) }}</span>
+                </div>
+              </li>
+            }
+          </ol>
+        </section>
+      </aside>
+    </div>
+
+    @if (openIncident(); as inc) {
+      <app-incident-dialog [incident]="inc" [jiraConfigured]="d.jiraConfigured" (closed)="openIncidentId.set(null)" (changed)="incidentChanged($event)" />
+    }
+  }
+</div>

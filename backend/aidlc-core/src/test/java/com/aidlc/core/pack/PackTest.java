@@ -32,7 +32,9 @@ class PackTest {
         pack.agents().values().forEach(agent -> {
             assertThat(pack.skills().keySet()).as(agent.id() + " skills").containsAll(agent.skills());
             assertThat(pack.rules().keySet()).as(agent.id() + " rules").containsAll(agent.rules());
-            assertThat(pack.phase(agent.phase())).as(agent.id() + " phase").isPresent();
+            if (!"operations".equals(agent.phase())) { // operations agents (monitor) run outside the lifecycle
+                assertThat(pack.phase(agent.phase())).as(agent.id() + " phase").isPresent();
+            }
         });
     }
 

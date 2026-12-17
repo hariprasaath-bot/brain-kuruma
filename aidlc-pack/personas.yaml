@@ -32,9 +32,9 @@ personas:
 
   - id: devops
     name: DevOps
-    description: Deploys the reviewed build to UAT
+    description: Deploys the reviewed build to UAT and watches production with the monitoring agent
     color: "#ea580c"
-    agents: [deployer]
+    agents: [deployer, monitor]
     approves: [uat-deploy]
 
   - id: qa

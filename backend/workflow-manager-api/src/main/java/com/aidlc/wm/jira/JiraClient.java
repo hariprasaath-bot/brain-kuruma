@@ -83,6 +83,41 @@ public class JiraClient {
         }
     }
 
+    /**
+     * Creates an issue and returns its key. Tries the Bug type first and falls back to Task,
+     * since not every project has bugs.
+     */
+    public String createIssue(String projectKey, String summary, String description) {
+        if (!configured()) {
+            throw ApiException.badRequest("Jira is not configured");
+        }
+        String last = "";
+        for (String type : java.util.List.of("Bug", "Task")) {
+            try {
+                String json = Json.MAPPER.writeValueAsString(Map.of("fields", Map.of(
+                        "project", Map.of("key", projectKey),
+                        "summary", summary.length() > 250 ? summary.substring(0, 250) : summary,
+                        "description", description,
+                        "issuetype", Map.of("name", type))));
+                HttpResponse<String> response = send(request("/rest/api/2/issue")
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(json)).build());
+                if (response.statusCode() == 201 || response.statusCode() == 200) {
+                    return Json.MAPPER.readTree(response.body()).path("key").asText();
+                }
+                last = "HTTP " + response.statusCode() + ": " + response.body().substring(0, Math.min(300, response.body().length()));
+                if (response.statusCode() != 400) {
+                    break;
+                }
+            } catch (ApiException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new ApiException(HttpStatus.BAD_GATEWAY, "Cannot create the Jira issue: " + e.getMessage());
+            }
+        }
+        throw new ApiException(HttpStatus.BAD_GATEWAY, "Jira didn't create the issue in " + projectKey + " (" + last + ")");
+    }
+
     /** Best effort: a failed comment never blocks the workflow. */
     public void commentAsync(String key, String body) {
         if (!configured() || !validKey(key)) {

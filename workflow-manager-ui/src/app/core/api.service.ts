@@ -2,6 +2,9 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
+  Incident,
+  MonitoredApp,
+  MonitoringOverview,
   Agent,
   ApprovalRequest,
   ArtifactInfo,
@@ -144,6 +147,24 @@ export class ApiService {
     return this.http.post<Workflow>(`${API_BASE}/workflows/${enc(key)}/assignee`, { email, persona });
   }
   /** URL of an artifact as a file: an HTML mock loads its own stylesheet from here. */
+  monitoring(): Observable<MonitoringOverview> {
+    return this.http.get<MonitoringOverview>(`${API_BASE}/monitoring`);
+  }
+  monitoredApp(name: string): Observable<MonitoredApp> {
+    return this.http.get<MonitoredApp>(`${API_BASE}/monitoring/apps/${enc(name)}`);
+  }
+  simulateFault(app: string, fault: string | null, persona: string): Observable<MonitoredApp> {
+    return this.http.post<MonitoredApp>(`${API_BASE}/monitoring/apps/${enc(app)}/fault`, { fault, persona });
+  }
+  createIncidentStory(id: string, body: { projectKey: string; title: string; requirement: string; persona: string }): Observable<Incident> {
+    return this.http.post<Incident>(`${API_BASE}/monitoring/incidents/${enc(id)}/story`, body);
+  }
+  dismissIncident(id: string, persona: string, reason: string): Observable<Incident> {
+    return this.http.post<Incident>(`${API_BASE}/monitoring/incidents/${enc(id)}/dismiss`, { persona, reason });
+  }
+  retriageIncident(id: string): Observable<Incident> {
+    return this.http.post<Incident>(`${API_BASE}/monitoring/incidents/${enc(id)}/triage`, {});
+  }
   artifactFileUrl(key: string, path: string): string {
     return `${API_BASE}/workflows/${enc(key)}/files/${path.split('/').map(encodeURIComponent).join('/')}`;
   }

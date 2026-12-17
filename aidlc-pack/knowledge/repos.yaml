@@ -2,6 +2,7 @@
 # Add your GitLab repositories here (https URLs; the GitLab token from Settings
 # is injected through git's environment, never written into URLs).
 # {aidlc_home} is replaced by the Factory CLI with the folder that holds aidlc-pack.
+# Every repo listed here also shows on the Monitoring page (see monitoring.yaml to exclude one).
 repos:
   - name: demo-orders-service
     url: file:///{aidlc_home}/samples/remotes/demo-orders-service.git

@@ -80,6 +80,15 @@ public class WorkflowService {
         return create(jiraKey, title, requirement, persona, Workflow.TYPE_STORY);
     }
 
+    /** The first PROJECT-n key with no workflow yet, for stories created in demo mode. */
+    public synchronized String nextFreeKey(String project) {
+        int n = 1;
+        while (store.exists(project + "-" + n)) {
+            n++;
+        }
+        return project + "-" + n;
+    }
+
     public synchronized Workflow create(String jiraKey, String title, String requirement, String persona, String type) {
         boolean epic = Workflow.TYPE_EPIC.equalsIgnoreCase(type == null ? "" : type.trim());
         String key = jiraKey == null ? "" : jiraKey.trim().toUpperCase();

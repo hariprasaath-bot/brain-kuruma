@@ -373,3 +373,126 @@ export interface McpPreview {
 export interface ApiErrorBody {
   error: string;
 }
+
+// ---- Monitoring ----------------------------------------------------------------------------
+
+export type AppHealth = 'UP' | 'DEGRADED' | 'DOWN';
+export type IncidentStatus = 'triaging' | 'awaiting_decision' | 'story_created' | 'dismissed';
+
+export interface MonitorRule {
+  id: string;
+  title: string;
+  metric: string;
+  above: number;
+  unit: string;
+  forPoints: number;
+  severity: string;
+}
+
+export interface MonitorEvent {
+  at: string;
+  kind: 'info' | 'incident' | 'triage' | 'recovered' | 'story';
+  incident: string | null;
+  app: string | null;
+  text: string;
+}
+
+export interface MonitorSeries {
+  t: number[];
+  rpm: number[];
+  errorRate: number[];
+  p95Ms: number[];
+  cpuPct: number[];
+  memoryPct: number[];
+  c2xx: number[];
+  c3xx: number[];
+  c4xx: number[];
+  c5xx: number[];
+}
+
+export interface MonitoredApp {
+  name: string;
+  stack: string;
+  kind: 'service' | 'ui';
+  notes: string;
+  endpoint: string;
+  fault: string | null;
+  health: AppHealth;
+  instances: number;
+  instancesUp: number;
+  healthCheck: { path: string; code: number; status: AppHealth; ms: number; at: string | null };
+  now?: { rpm: number; errorRate: number; p95Ms: number; cpuPct: number; memMb: number; memMaxMb: number; memoryPct: number };
+  series: MonitorSeries;
+  openIncidents: string[];
+  codes?: { code: number; count: number; class: string }[];
+  logs?: { t: number; level: 'INFO' | 'WARN' | 'ERROR'; text: string }[];
+}
+
+export interface TriageStep {
+  at: string;
+  kind: 'signal' | 'metrics' | 'logs' | 'changes' | 'code' | 'cause' | 'plan';
+  text: string;
+}
+
+export interface Incident {
+  id: string;
+  app: string;
+  ruleId: string;
+  title: string;
+  severity: string;
+  status: IncidentStatus;
+  openedAt: string;
+  updatedAt: string;
+  closedAt: string | null;
+  metric: string;
+  unit: string;
+  threshold: number;
+  value: number;
+  peak: number;
+  firing: boolean;
+  recoveredAt: string | null;
+  triage: {
+    agent: string;
+    startedAt: string | null;
+    finishedAt: string | null;
+    steps: TriageStep[];
+    logs: string[];
+    summary: string | null;
+    rootCause: string | null;
+    confidence: string | null;
+    impact: string | null;
+    mitigation: string | null;
+    fix: string[];
+    acceptance: string[];
+    plan: string[];
+    storyTitle: string | null;
+    storyRequirement: string | null;
+  };
+  storyKey: string | null;
+  storyUrl: string | null;
+  jiraUrl: string | null;
+  decidedBy: string | null;
+  dismissReason: string | null;
+}
+
+export interface MonitoringOverview {
+  environment: string;
+  tickSeconds: number;
+  simulated: boolean;
+  faults: string[];
+  jiraConfigured: boolean;
+  agent: {
+    id: string;
+    name: string;
+    description: string;
+    persona: string;
+    status: 'watching' | 'triaging';
+    triaging: string[];
+    lastCheckAt: string | null;
+    appsWatched: number;
+    rules: MonitorRule[];
+    events: MonitorEvent[];
+  };
+  apps: MonitoredApp[];
+  incidents: Incident[];
+}

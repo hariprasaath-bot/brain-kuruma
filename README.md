@@ -95,13 +95,51 @@ Which phases an epic runs, and where stories start, is set under `epic:` in `aid
 To run the demo again, click **Reset demo** on the Workflows page. It:
 - deletes all workflows and runs;
 - stops the UAT apps and clears the workspaces;
-- re-creates the sample git remotes, so feature branches are gone.
+- re-creates the sample git remotes, so feature branches are gone;
+- clears monitoring incidents and stops simulated problems.
 
 Settings, the team, the pack and Jira issues stay as they are. The API equivalent is `POST /api/demo/reset`; `GET /api/demo/reset` shows what it would remove.
 
 At every step:
 - State is written in three places: the phase artifacts (including `state-update.json`), the Workflow Manager, and a Jira comment when Jira is configured.
 - Only the phase's persona can run it, and only its approver can approve it (otherwise the API answers 403).
+
+## Monitoring
+
+The **Monitoring** tab shows every application in `aidlc-pack/knowledge/repos.yaml` with:
+- its health check, and DOWN, DEGRADED or UP;
+- requests per minute, the 5xx rate and p95 latency;
+- CPU and memory;
+- HTTP status codes and a log tail.
+
+> **The telemetry is simulated in this POC.** Each app gets a steady baseline. To see the monitoring agent work, pick an app and use **Simulate a problem**: a spike of 5xx errors, a memory leak, high CPU, slow responses or an outage. **Stop** ends it.
+
+The **monitoring agent** (`aidlc-pack/agents/monitor.md`, DevOps persona) checks the rules in `aidlc-pack/monitoring.yaml` every 5 seconds. By default it opens an incident when, three checks in a row:
+- the 5xx rate is above 5%;
+- memory or CPU is above 85%;
+- p95 latency is above 1.5 s.
+
+It also opens one when the health check fails.
+
+When a rule fires, the agent:
+1. opens an incident, for example `INC-1`;
+2. triages it step by step, following the `incident-triage` skill:
+   - confirms the signal;
+   - measures the impact;
+   - reads the logs;
+   - checks what changed;
+   - finds the code;
+   - states the root cause with a confidence level;
+3. proposes a mitigation, a fix and a plan;
+4. **asks you** whether to create a Jira story.
+
+**Create Jira story** then:
+- creates the issue in the project you name, when Jira is configured, and a factory workflow for it that starts at SME;
+- without Jira, creates the workflow in demo mode as the next free key, for example `DEMO-1`.
+
+**Dismiss** closes the incident with a reason. An incident shows "Still firing" until the metric has been back to normal for 30 seconds. Incidents are stored in `data/monitoring/incidents.json`.
+
+The triage text is written per signal and per kind of app (service or UI), using the app's own names from `repos.yaml`. To monitor for real, replace `MonitoringService`'s simulator with readers for Prometheus, Dynatrace or Splunk, and run the monitor agent through a harness, like the lifecycle agents. The rules, the agent and the skill stay the same.
 
 ## Harnesses
 

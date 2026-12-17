@@ -14,6 +14,11 @@ export const routes: Routes = [
       import('./features/workflow-detail/workflow-detail-page.component').then((m) => m.WorkflowDetailPageComponent),
   },
   {
+    path: 'monitoring',
+    title: 'Monitoring · AIDLC Factory',
+    loadComponent: () => import('./features/monitoring/monitoring-page.component').then((m) => m.MonitoringPageComponent),
+  },
+  {
     path: 'team',
     title: 'Team · AIDLC Factory',
     loadComponent: () => import('./features/team/team-page.component').then((m) => m.TeamPageComponent),

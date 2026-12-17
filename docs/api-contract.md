@@ -168,10 +168,51 @@ Assignment:
 `POST /api/settings/test-jira` → `{ "ok": false, "message": "401 Unauthorized" }`
 `GET /api/mcp/preview?harness=opencode` → `{ "harness": "opencode", "file": "opencode.json", "content": "...json..." }`
 
+## Monitoring
+
+Telemetry is simulated; the rules and incidents are real. Rules come from `aidlc-pack/monitoring.yaml`, apps from `knowledge/repos.yaml`.
+
+`GET /api/monitoring` →
+```json
+{ "environment": "production", "tickSeconds": 5, "simulated": true, "jiraConfigured": false,
+  "faults": ["http-5xx", "memory", "cpu", "latency", "health"],
+  "agent": { "id": "monitor", "name": "Monitoring agent", "persona": "devops", "status": "watching | triaging",
+             "triaging": [], "lastCheckAt": "...", "appsWatched": 2,
+             "rules": [{ "id": "http-5xx", "title": "High rate of 5xx responses", "metric": "errorRate", "above": 5, "unit": "%", "forPoints": 3, "severity": "critical" }],
+             "events": [{ "at": "...", "kind": "incident | triage | recovered | story | info", "incident": "INC-1", "app": "...", "text": "..." }] },
+  "apps": [{ "name": "demo-orders-service", "stack": "spring-boot", "kind": "service | ui", "health": "UP | DEGRADED | DOWN",
+             "fault": null, "instances": 2, "instancesUp": 2,
+             "healthCheck": { "path": "GET /actuator/health", "code": 200, "status": "UP", "ms": 14, "at": "..." },
+             "now": { "rpm": 780, "errorRate": 0.1, "p95Ms": 190, "cpuPct": 31, "memMb": 560, "memMaxMb": 1024, "memoryPct": 54.7 },
+             "series": { "t": [], "rpm": [], "errorRate": [], "p95Ms": [], "cpuPct": [], "memoryPct": [], "c2xx": [], "c3xx": [], "c4xx": [], "c5xx": [] },
+             "openIncidents": ["INC-1"] }],
+  "incidents": ["Incident, newest first"] }
+```
+`GET /api/monitoring/apps/{name}` → the app as above, plus `codes: [{ "code": 500, "count": 210, "class": "5xx" }]` and `logs: [{ "t", "level", "text" }]` (last 200 lines).
+`POST /api/monitoring/apps/{name}/fault` body `{ "fault": "memory" | null, "persona": "devops" }` → start or stop a simulated problem.
+
+`GET /api/monitoring/incidents/{id}` → `Incident`:
+```json
+{ "id": "INC-1", "app": "demo-orders-service", "ruleId": "http-5xx", "title": "...", "severity": "critical",
+  "status": "triaging | awaiting_decision | story_created | dismissed", "openedAt": "...", "closedAt": null,
+  "metric": "errorRate", "unit": "%", "threshold": 5, "value": 17.5, "peak": 21.2, "firing": true, "recoveredAt": null,
+  "triage": { "agent": "monitor", "steps": [{ "at": "...", "kind": "signal | metrics | logs | changes | code | cause | plan", "text": "..." }],
+              "logs": ["..."], "summary": "...", "rootCause": "...", "confidence": "High: ...", "impact": "...", "mitigation": "...",
+              "fix": [], "acceptance": [], "plan": [], "storyTitle": "...", "storyRequirement": "markdown" },
+  "storyKey": "DEMO-1", "storyUrl": "/workflows/DEMO-1", "jiraUrl": null, "decidedBy": "devops", "dismissReason": null }
+```
+`POST /api/monitoring/incidents/{id}/story` body `{ "projectKey": "DEMO", "title": "optional", "requirement": "optional markdown", "persona": "devops" }` → `Incident`.
+- With Jira, it creates a Bug, or a Task if the project has no bugs, then the workflow.
+- Without Jira, it creates the workflow in demo mode as the next free `<project>-<n>`.
+- Only an incident in `awaiting_decision` can become a story (409 otherwise).
+
+`POST /api/monitoring/incidents/{id}/dismiss` body `{ "persona", "reason" }` → `Incident`.
+`POST /api/monitoring/incidents/{id}/triage` → `Incident` (triage again, from `awaiting_decision` or `dismissed`).
+
 ## Demo
 
 `GET /api/demo/reset` → `{ "workflows": 3, "runs": 13, "activeRuns": 0, "uatApps": 1, "remotes": ["demo-orders-service"] }`
-`POST /api/demo/reset` → `{ "workflowsRemoved", "runsRemoved", "runsCancelled", "uatStopped", "remotesReset": [], "errors": [] }`
-This deletes workflows, runs, workspaces and UAT apps, and re-creates the sample git remotes. Settings stay.
+`POST /api/demo/reset` → `{ "workflowsRemoved", "runsRemoved", "runsCancelled", "uatStopped", "remotesReset": [], "incidentsRemoved", "errors": [] }`
+This deletes workflows, runs, workspaces, UAT apps and monitoring incidents, and re-creates the sample git remotes. Settings and the team stay.
 
 Errors: non-2xx with `{ "error": "message" }`.
