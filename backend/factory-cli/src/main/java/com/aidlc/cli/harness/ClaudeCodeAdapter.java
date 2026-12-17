@@ -129,10 +129,12 @@ public class ClaudeCodeAdapter extends CliHarnessAdapter {
                 ctx.sink().metrics().atLeast(node.path("num_turns").asInt(0),
                         inputTokens(usage), usage.path("output_tokens").asLong(0),
                         node.path("total_cost_usd").asDouble(0));
-                if (node.path("is_error").asBoolean(false)) {
+                boolean error = node.path("is_error").asBoolean(false);
+                if (error) {
                     ctx.sink().error("Claude Code ended with an error: " + text(node, "subtype"));
                 }
                 ctx.sink().usage();
+                resultReceived(ctx, error);
             }
             default -> ctx.sink().raw(node.toString());
         }

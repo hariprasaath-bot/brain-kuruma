@@ -18,6 +18,18 @@ public abstract class CliHarnessAdapter implements HarnessAdapter {
     /** Hard stop for one agent run. */
     protected static final long TIMEOUT_MINUTES = 60;
 
+    /**
+     * How long a harness may stay alive after it reported its final result. Some CLIs (notably
+     * cursor-agent in print mode) print the result and then never exit; after this grace the
+     * run is finished for them.
+     */
+    static final long EXIT_GRACE_SECONDS = 20;
+
+    private volatile Process process;
+    /** Exit code taken from the final result event, once one arrived; -1 until then. */
+    private volatile int resultExit = -1;
+    private volatile boolean stoppedAfterResult;
+
     protected abstract List<String> command(RunContext ctx);
 
     /** Map one parsed JSON line from the harness to run events. */
@@ -36,6 +48,7 @@ public abstract class CliHarnessAdapter implements HarnessAdapter {
         ctx.sink().info("$ " + String.join(" ", command));
         Map<String, String> env = ctx.env();
         Process process = ProcessRunner.start(command, ctx.workspace(), env, false);
+        this.process = process;
         ctx.harnessProcess(process);
         Thread stderr = Thread.ofVirtual().start(() -> {
             try (var reader = new java.io.BufferedReader(new java.io.InputStreamReader(
@@ -61,7 +74,43 @@ public abstract class CliHarnessAdapter implements HarnessAdapter {
         stderr.join(3000);
         onEnd(ctx);
         ctx.sink().usage();
-        return process.exitValue();
+        // A harness we stopped after its final result ended with a kill code: report the result's outcome.
+        return stoppedAfterResult ? resultExit : process.exitValue();
+    }
+
+    /** Grace after the final result before the process is stopped (overridable for tests). */
+    protected long exitGraceMillis() {
+        return EXIT_GRACE_SECONDS * 1000;
+    }
+
+    /**
+     * Adapters call this on the harness's final result event. If the process has not exited
+     * {@link #EXIT_GRACE_SECONDS} later, it is stopped and the run ends with {@code error ? 1 : 0}.
+     */
+    protected void resultReceived(RunContext ctx, boolean error) {
+        if (resultExit != -1) {
+            return;
+        }
+        resultExit = error ? 1 : 0;
+        Process p = this.process;
+        if (p == null) {
+            return;
+        }
+        Thread.ofVirtual().start(() -> {
+            try {
+                if (p.waitFor(exitGraceMillis(), TimeUnit.MILLISECONDS)) {
+                    return; // exited on its own
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+            stoppedAfterResult = true;
+            ctx.sink().info("[" + id() + "] reported its result but did not exit within " + EXIT_GRACE_SECONDS
+                    + " s; stopping it and finishing the run.");
+            p.descendants().forEach(ProcessHandle::destroyForcibly);
+            p.destroyForcibly();
+        });
     }
 
     /** Called once the harness's output has ended: flush anything buffered. */

@@ -139,10 +139,12 @@ public class CursorAdapter extends CliHarnessAdapter {
                 ctx.sink().tool(tool, detail, "started".equals(subtype) ? "started" : "completed");
             }
             case "result" -> {
-                if (node.path("is_error").asBoolean(false)) {
+                boolean error = node.path("is_error").asBoolean(false);
+                if (error) {
                     ctx.sink().error("cursor reported an error: " + text(node, "result"));
                 }
                 ctx.sink().usage();
+                resultReceived(ctx, error);
             }
             case "user" -> {
                 // our own kickoff message echoed back
