@@ -479,6 +479,7 @@ export interface MonitoringOverview {
   environment: string;
   tickSeconds: number;
   simulated: boolean;
+  appSource: string;
   faults: string[];
   jiraConfigured: boolean;
   agent: {

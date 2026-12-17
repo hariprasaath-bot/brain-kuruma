@@ -8,8 +8,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class TriageScenariosTest {
 
+    private static final TriageScenarios.Profile IOC = new TriageScenarios.Profile("BlockRule", "block rule",
+            "expiresAt", "isActive", "the CTI feed sync", "firewall-manager", "POST /api/policies/push", "com.acme.iocblocking");
+
     private static TriageScenarios.Context context(String stack) {
-        return new TriageScenarios.Context("demo-orders-service", stack, "/api/orders", "Order", "production",
+        return new TriageScenarios.Context("ioc-blocking-service", stack, "/api/block-rules", IOC, "production",
                 "High rate of 5xx responses", 17.5, 5, "%", 1200, 210, "200 x900, 500 x190", 30);
     }
 
@@ -34,8 +37,13 @@ class TriageScenariosTest {
     @Test
     void textUsesTheAppsOwnNames() {
         TriageScenarios.Scenario s = TriageScenarios.build("http-5xx", context("spring-boot"));
-        assertThat(s.storyTitle()).contains("orders");
-        assertThat(String.join(" ", s.fix())).contains("OrderService").contains("an order");
+        assertThat(s.storyTitle()).isEqualTo("Fix 500 errors when reading block rules with no expiresAt");
+        assertThat(String.join(" ", s.fix())).contains("BlockRuleService").contains("a block rule").contains("the CTI feed sync");
+        assertThat(String.join("\n", s.logs())).contains("com.acme.iocblocking.domain.BlockRule.isActive");
         assertThat(s.steps().get(1).text()).contains("since the signal started 30 s ago");
+
+        TriageScenarios.Scenario slow = TriageScenarios.build("latency", context("spring-boot"));
+        assertThat(slow.rootCause()).contains("firewall-manager");
+        assertThat(String.join(" ", slow.logs())).contains("POST /api/policies/push");
     }
 }

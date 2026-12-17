@@ -35,7 +35,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 /**
- * The Monitoring page's backend. For every app in knowledge/repos.yaml it simulates telemetry
+ * The Monitoring page's backend. For every app in monitoring.yaml (or, without that list, in
+ * knowledge/repos.yaml) it simulates telemetry
  * (request rate, status codes, latency, CPU, memory, health), and runs the monitoring agent:
  * each tick it checks the rules in monitoring.yaml, opens an incident when one fires, triages it
  * (simulated, step by step) and waits for a person to turn the proposal into a Jira story.
@@ -71,8 +72,13 @@ public class MonitoringService implements InitializingBean, DisposableBean {
     record Rule(String id, String title, String metric, double above, String unit, int forPoints, String severity) {
     }
 
+    /** apps: the `apps` list of monitoring.yaml, or null to use knowledge/repos.yaml. */
     record Config(String environment, int tickSeconds, int windowPoints, String agent, List<String> exclude,
-                  List<Rule> rules) {
+                  List<Rule> rules, JsonNode apps) {
+
+        String appSource() {
+            return apps == null ? "knowledge/repos.yaml" : "monitoring.yaml";
+        }
     }
 
     private Config readConfig() {
@@ -89,7 +95,8 @@ public class MonitoringService implements InitializingBean, DisposableBean {
             root.path("exclude").forEach(n -> exclude.add(n.asText()));
             return new Config(root.path("environment").asText("production"),
                     Math.max(1, root.path("tickSeconds").asInt(5)), Math.max(10, root.path("windowPoints").asInt(60)),
-                    root.path("agent").asText("monitor"), exclude, rules);
+                    root.path("agent").asText("monitor"), exclude, rules,
+                    root.path("apps").isArray() && !root.path("apps").isEmpty() ? root.path("apps") : null);
         } catch (Exception e) {
             throw new IllegalStateException("Cannot read " + file + ": " + e.getMessage(), e);
         }
@@ -135,7 +142,8 @@ public class MonitoringService implements InitializingBean, DisposableBean {
     }
 
     static class AppSim {
-        String name, stack, url, notes, endpoint, entity;
+        String name, stack, url, notes, endpoint;
+        TriageScenarios.Profile profile;
         boolean ui;
         double baseRpm, baseP95, baseCpu, memMax, memLow, memHigh, mem;
         int instances = 2;
@@ -149,29 +157,35 @@ public class MonitoringService implements InitializingBean, DisposableBean {
     }
 
     private void syncApps() {
-        Path catalog = paths.packDir().resolve("knowledge").resolve("repos.yaml");
-        List<String> seen = new ArrayList<>();
-        try {
-            JsonNode root = Files.exists(catalog) ? Json.YAML.readTree(catalog.toFile()) : Json.MAPPER.createObjectNode();
-            for (JsonNode repo : root.path("repos")) {
-                String name = repo.path("name").asText("");
-                if (name.isBlank() || config.exclude().contains(name)) {
-                    continue;
-                }
-                seen.add(name);
-                AppSim app = apps.get(name);
-                if (app == null) {
-                    app = newApp(name, repo);
-                    apps.put(name, app);
-                    prefill(app);
-                } else {
-                    app.notes = repo.path("notes").asText("");
-                    app.url = repo.path("url").asText("");
-                }
+        JsonNode list = config.apps();
+        if (list == null) {
+            Path catalog = paths.packDir().resolve("knowledge").resolve("repos.yaml");
+            try {
+                list = Files.exists(catalog) ? Json.YAML.readTree(catalog.toFile()).path("repos") : Json.MAPPER.createArrayNode();
+            } catch (Exception e) {
+                log.warn("Cannot read {}: {}", catalog, e.getMessage());
+                return;
             }
-        } catch (Exception e) {
-            log.warn("Cannot read {}: {}", catalog, e.getMessage());
-            return;
+        }
+        List<String> seen = new ArrayList<>();
+        for (JsonNode node : list) {
+            String name = node.path("name").asText("");
+            if (name.isBlank() || config.exclude().contains(name)) {
+                continue;
+            }
+            seen.add(name);
+            AppSim fresh = newApp(name, node);
+            AppSim app = apps.get(name);
+            if (app == null || !app.stack.equals(fresh.stack)) {
+                apps.put(name, fresh);
+                prefill(fresh);
+            } else {
+                // keep the telemetry, take the latest description
+                app.notes = fresh.notes;
+                app.url = fresh.url;
+                app.endpoint = fresh.endpoint;
+                app.profile = fresh.profile;
+            }
         }
         apps.keySet().removeIf(name -> !seen.contains(name));
     }
@@ -191,13 +205,22 @@ public class MonitoringService implements InitializingBean, DisposableBean {
                 break;
             }
         }
+        a.endpoint = repo.path("endpoint").asText(a.endpoint);
         String last = a.endpoint.substring(a.endpoint.lastIndexOf('/') + 1);
         if (last.isBlank() || "api".equals(last)) {
             last = name.replaceAll("^(demo-)?", "").replaceAll("-(service|ui|api)$", "");
             last = last.contains("-") ? last.substring(0, last.indexOf('-')) : last;
         }
         String singular = last.endsWith("s") ? last.substring(0, last.length() - 1) : last;
-        a.entity = singular.isEmpty() ? "Item" : Character.toUpperCase(singular.charAt(0)) + singular.substring(1);
+        String entity = repo.path("entity").asText(singular.isEmpty() ? "Item" : Character.toUpperCase(singular.charAt(0)) + singular.substring(1));
+        String noun = repo.path("noun").asText(entity.replaceAll("([a-z])([A-Z])", "$1 $2").toLowerCase(Locale.ROOT));
+        a.profile = new TriageScenarios.Profile(entity, noun,
+                repo.path("field").asText("unitPrice"),
+                repo.path("method").asText("total"),
+                repo.path("source").asText("the nightly import job"),
+                repo.path("dependency").asText(a.ui ? "the API:8080" : "payment-gateway"),
+                repo.path("call").asText("POST /charges"),
+                repo.path("package").asText("com.example." + noun.replace(" ", "") + "s"));
         int seed = Math.abs(name.hashCode());
         a.baseRpm = a.ui ? 260 + seed % 120 : 520 + seed % 260;
         a.baseP95 = a.ui ? 45 + seed % 30 : 160 + seed % 80;
@@ -490,7 +513,7 @@ public class MonitoringService implements InitializingBean, DisposableBean {
         String top = codes.entrySet().stream().sorted(Map.Entry.<Integer, Integer>comparingByValue().reversed()).limit(5)
                 .map(e -> String.format(Locale.ROOT, "%d x%,d", e.getKey(), e.getValue()))
                 .reduce((a, b) -> a + ", " + b).orElse("none");
-        return new TriageScenarios.Context(app.name, app.stack, app.endpoint, app.entity, config.environment(),
+        return new TriageScenarios.Context(app.name, app.stack, app.endpoint, app.profile, config.environment(),
                 rule.title(), value, rule.above(), rule.unit(), requests, errors, top,
                 (long) window.size() * config.tickSeconds());
     }
@@ -699,6 +722,7 @@ public class MonitoringService implements InitializingBean, DisposableBean {
         result.put("environment", config.environment());
         result.put("tickSeconds", config.tickSeconds());
         result.put("simulated", true);
+        result.put("appSource", config.appSource());
         result.put("faults", FAULTS);
         result.put("jiraConfigured", jira.configured());
         Map<String, Object> agent = new LinkedHashMap<>();
@@ -802,7 +826,7 @@ public class MonitoringService implements InitializingBean, DisposableBean {
     private AppSim app(String name) {
         AppSim app = apps.get(name);
         if (app == null) {
-            throw ApiException.notFound("No app " + name + " in knowledge/repos.yaml");
+            throw ApiException.notFound("No app " + name + " in " + config.appSource());
         }
         return app;
     }

@@ -106,7 +106,7 @@ At every step:
 
 ## Monitoring
 
-The **Monitoring** tab shows every application in `aidlc-pack/knowledge/repos.yaml` with:
+The **Monitoring** tab shows the applications listed under `apps:` in `aidlc-pack/monitoring.yaml`: by default `ioc-blocking-service`, `cti-service` and `soc-portal-ui`. Without that list, it shows every repository in `knowledge/repos.yaml`. For each app it shows:
 - its health check, and DOWN, DEGRADED or UP;
 - requests per minute, the 5xx rate and p95 latency;
 - CPU and memory;
@@ -139,7 +139,7 @@ When a rule fires, the agent:
 
 **Dismiss** closes the incident with a reason. An incident shows "Still firing" until the metric has been back to normal for 30 seconds. Incidents are stored in `data/monitoring/incidents.json`.
 
-The triage text is written per signal and per kind of app (service or UI), using the app's own names from `repos.yaml`. To monitor for real, replace `MonitoringService`'s simulator with readers for Prometheus, Dynatrace or Splunk, and run the monitor agent through a harness, like the lifecycle agents. The rules, the agent and the skill stay the same.
+The triage text is written per signal and per kind of app (service or UI). The optional hints on each app in `monitoring.yaml` make it speak that app's language: its domain class and noun, a field that can be missing, its data source, and a downstream system it calls. For example, block rules from the CTI feed sync, or pushes to firewall-manager. To monitor for real, replace `MonitoringService`'s simulator with readers for Prometheus, Dynatrace or Splunk, and run the monitor agent through a harness, like the lifecycle agents. The rules, the agent and the skill stay the same.
 
 ## Harnesses
 
@@ -186,7 +186,7 @@ Add your repositories to `aidlc-pack/knowledge/repos.yaml` (https URLs) and set 
 
 The factory knows nothing about the demo service except what is in `aidlc-pack/`. To point it at real projects:
 
-1. **Clone and start.** Run `.\start.ps1`. Settings, workflows and runs stay on that machine in `data/` (git-ignored), so no keys reach the repo.
+1. **Clone and start.** Run `.\start.ps1`. Add `-Rebuild` after pulling. If Maven says "Unable to rename ... .jar to ... .jar.original", another program still has the jar open. `start.ps1` now stops leftover factory Java processes before it builds; otherwise run `.\stop.ps1` and close any IDE running the jar. Settings, workflows and runs stay on that machine in `data/` (git-ignored), so no keys reach the repo.
 2. **Connect Jira and GitLab.**
    - Settings → Jira, then **Test**. Once Jira is set, New workflow loads the story from Jira instead of demo mode.
    - Settings → GitLab: base URL and a token with `read_repository` and `write_repository`.

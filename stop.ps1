@@ -16,8 +16,23 @@ function Stop-Port($port, $label) {
     }
 }
 
+# Java processes running this factory's jars (the API, or a Factory CLI run). On Windows they keep
+# the jar locked, and Maven then fails with "Unable to rename ... .jar to ... .jar.original".
+function Get-FactoryJava {
+    $backendDir = [regex]::Escape((Join-Path $PSScriptRoot 'backend'))
+    Get-CimInstance Win32_Process -Filter "Name='java.exe' OR Name='javaw.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -match '(workflow-manager-api|factory-cli)\.jar' -and
+                       ($_.CommandLine -match $backendDir -or $_.CommandLine -notmatch '[\\/]') }
+}
+
 Stop-Port 8080 'Workflow Manager API'
 Stop-Port 4200 'UI'
+
+# A Factory CLI run, or an API that never got to listen, still holds the jar open.
+foreach ($p in @(Get-FactoryJava)) {
+    Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
+    Write-Host "Stopped factory Java process (pid $($p.ProcessId))"
+}
 
 $deployments = Join-Path $root 'deployments'
 if (Test-Path $deployments) {

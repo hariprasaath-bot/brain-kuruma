@@ -1,7 +1,7 @@
 # Monitoring: which applications are watched, and when the monitoring agent opens an incident.
 #
-# Every repository in knowledge/repos.yaml is shown on the Monitoring page (list one in
-# `exclude` to hide it). Telemetry is SIMULATED in this POC: each app gets a steady baseline,
+# The Monitoring page shows the apps listed under `apps` below. Remove that list to show every
+# repository in knowledge/repos.yaml instead (list one in `exclude` to hide it). Telemetry is SIMULATED in this POC: each app gets a steady baseline,
 # and "Simulate a problem" on the Monitoring page injects a fault. The rules below are real:
 # the monitoring agent checks them every tick, opens an incident, triages it and proposes a
 # Jira story. Later, the same rules can read Prometheus, Dynatrace or Splunk instead.
@@ -10,6 +10,46 @@ tickSeconds: 5
 windowPoints: 60          # history kept per app: 60 x 5 s = 5 minutes
 agent: monitor            # agents/monitor.md
 exclude: []
+
+# Applications on the Monitoring page. The optional hints make the (simulated) triage speak the
+# app's language:
+#   entity / noun     the main domain class and how people call it ("BlockRule" / "block rule")
+#   field / method    a field that can be missing and the method that reads it
+#   source            where records come from (a feed, an import job)
+#   dependency / call a downstream system the app calls, and the call
+#   endpoint          the main API path (for a UI: the API it calls through its proxy)
+apps:
+  - name: ioc-blocking-service
+    stack: spring-boot
+    notes: Turns indicators of compromise (IPs, domains, file hashes) into block rules and pushes them to firewalls and web proxies.
+    endpoint: /api/block-rules
+    entity: BlockRule
+    noun: block rule
+    field: expiresAt
+    method: isActive
+    source: the CTI feed sync
+    dependency: firewall-manager
+    call: POST /api/policies/push
+    package: com.acme.iocblocking
+
+  - name: cti-service
+    stack: spring-boot
+    notes: Cyber threat intelligence. Imports TAXII/STIX feeds, scores and enriches indicators, and serves them to the SOC portal.
+    endpoint: /api/indicators
+    entity: Indicator
+    noun: indicator
+    field: confidence
+    method: score
+    source: the TAXII feed import
+    dependency: virustotal-api
+    call: GET /api/v3/files/{hash}
+    package: com.acme.cti
+
+  - name: soc-portal-ui
+    stack: angular
+    notes: SOC analysts' portal. Alert queue, indicator search and block-rule approvals; calls cti-service and ioc-blocking-service.
+    endpoint: /api/indicators
+    dependency: cti-service:8080
 
 # A rule fires when `metric` is above `above` for `forPoints` checks in a row.
 # Metrics: errorRate (% of requests answered 5xx), memoryPct, cpuPct, p95Ms, down (1 when the

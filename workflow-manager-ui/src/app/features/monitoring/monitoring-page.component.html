@@ -3,8 +3,8 @@
     <div>
       <h1>Monitoring</h1>
       <p>
-        Health, traffic and resources of the applications in <code>knowledge/repos.yaml</code>. When a rule fires, the
-        monitoring agent opens an incident, triages it and proposes a Jira story.
+        Health, traffic and resources of the applications listed in <code>{{ data()?.appSource ?? 'monitoring.yaml' }}</code>.
+        When a rule fires, the monitoring agent opens an incident, triages it and proposes a Jira story.
       </p>
     </div>
     @if (data(); as d) {
@@ -112,7 +112,7 @@
           </div>
         </button>
       } @empty {
-        <div class="card empty-apps">No repositories in <code>knowledge/repos.yaml</code>. Add your applications there to monitor them.</div>
+        <div class="card empty-apps">No applications in <code>{{ d.appSource }}</code>. Add yours there to monitor them.</div>
       }
     </div>
 

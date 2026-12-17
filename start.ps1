@@ -30,6 +30,14 @@ $cliJar = Join-Path $backend 'factory-cli\target\factory-cli.jar'
 function Write-Step($text) { Write-Host "==> $text" -ForegroundColor Cyan }
 function Test-Tool($name) { [bool](Get-Command $name -ErrorAction SilentlyContinue) }
 function Test-Port($port) { [bool](Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) }
+# Java processes running this factory's jars (the API, or a Factory CLI run). On Windows they keep
+# the jar locked, and Maven then fails with "Unable to rename ... .jar to ... .jar.original".
+function Get-FactoryJava {
+    $backendDir = [regex]::Escape((Join-Path $PSScriptRoot 'backend'))
+    Get-CimInstance Win32_Process -Filter "Name='java.exe' OR Name='javaw.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -match '(workflow-manager-api|factory-cli)\.jar' -and
+                       ($_.CommandLine -match $backendDir -or $_.CommandLine -notmatch '[\\/]') }
+}
 function Wait-Url($url, $seconds) {
     $deadline = (Get-Date).AddSeconds($seconds)
     while ((Get-Date) -lt $deadline) {
@@ -73,9 +81,20 @@ if (-not $needsBuild) {
     if ($newer) { $needsBuild = $true; Write-Host "    $($newer.Name) changed since the last build" }
 }
 if ($needsBuild) {
+    $locking = @(Get-FactoryJava)
+    if ($locking) {
+        Write-Step "Stopping $($locking.Count) leftover factory Java process(es) that lock the jars"
+        $locking | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; Write-Host "    stopped pid $($_.ProcessId)" }
+        Start-Sleep -Seconds 2   # Windows releases the file handles a moment after the process exits
+    }
     Write-Step 'Building the backend (Maven)'
     Push-Location $backend
-    try { mvn -q package -DskipTests; if ($LASTEXITCODE -ne 0) { throw 'Backend build failed' } } finally { Pop-Location }
+    try {
+        mvn -q package -DskipTests
+        if ($LASTEXITCODE -ne 0) {
+            throw 'Backend build failed. If it says "Unable to rename ... .jar", a program still has the jar open: run .\stop.ps1, close any IDE or terminal running it, and try again.'
+        }
+    } finally { Pop-Location }
 } else {
     Write-Step 'Backend is up to date'
 }
