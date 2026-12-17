@@ -91,6 +91,7 @@ public class WorkflowService {
 
     public synchronized Workflow create(String jiraKey, String title, String requirement, String persona, String type) {
         boolean epic = Workflow.TYPE_EPIC.equalsIgnoreCase(type == null ? "" : type.trim());
+        boolean typeGiven = type != null && !type.isBlank();
         String key = jiraKey == null ? "" : jiraKey.trim().toUpperCase();
         if (!JiraClient.validKey(key)) {
             throw ApiException.badRequest("Use a Jira key like DEMO-101");
@@ -106,6 +107,10 @@ public class WorkflowService {
         wf.type = epic ? Workflow.TYPE_EPIC : Workflow.TYPE_STORY;
         if (jira.configured()) {
             Map<String, Object> issue = jira.issue(key);
+            if (!typeGiven && "epic".equalsIgnoreCase(String.valueOf(issue.get("type")).trim())) {
+                epic = true; // an Epic in Jira is split into stories unless the caller chose otherwise
+            }
+            wf.type = epic ? Workflow.TYPE_EPIC : Workflow.TYPE_STORY;
             wf.title = String.valueOf(issue.get("title"));
             wf.jiraUrl = (String) issue.get("url");
             wf.source = "jira";

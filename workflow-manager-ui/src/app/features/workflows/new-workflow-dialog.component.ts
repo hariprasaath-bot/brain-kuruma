@@ -80,6 +80,9 @@ Customers and support need to manage an order after it is placed, not only creat
           <div class="preview">
             <div class="row ph">
               <span class="mono key">{{ p.key }}</span>
+              @if (p.type) {
+                <span class="tag">{{ p.type }}</span>
+              }
               @if (p.status) {
                 <span class="tag">{{ p.status }}</span>
               }
@@ -89,6 +92,11 @@ Customers and support need to manage an order after it is placed, not only creat
               }
             </div>
             <h4>{{ p.title }}</h4>
+            @if (isJiraEpic(p) && type() === 'epic') {
+              <p class="muted small epic-note"><app-icon name="layers" [size]="13" /> This is an Epic in Jira, so it runs as an epic: the architect will split it into stories.</p>
+            } @else if (isJiraEpic(p)) {
+              <p class="muted small epic-note"><app-icon name="alert" [size]="13" /> This is an Epic in Jira, but it will run as a single story and won't be split.</p>
+            }
             <div class="desc"><app-markdown-viewer [content]="p.description || '_No description_'" /></div>
           </div>
         }
@@ -205,6 +213,7 @@ export class NewWorkflowDialogComponent {
       next: (p) => {
         this.preview.set(p);
         this.mode.set('preview');
+        if (this.isJiraEpic(p)) this.setType('epic'); // an Epic in Jira is split into stories
       },
       error: (err) => {
         this.jiraError.set(apiErrorMessage(err, 'Jira is not available'));
@@ -212,6 +221,10 @@ export class NewWorkflowDialogComponent {
         this.mode.set('demo');
       },
     });
+  }
+
+  isJiraEpic(p: { type?: string }): boolean {
+    return (p.type ?? '').trim().toLowerCase() === 'epic';
   }
 
   setType(type: WorkflowType): void {

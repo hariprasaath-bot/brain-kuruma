@@ -177,6 +177,8 @@ export interface JiraPreview {
   title: string;
   description: string;
   status: string;
+  /** Jira issue type: Story, Epic, Bug... */
+  type?: string;
   url: string;
 }
 
